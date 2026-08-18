@@ -1,7 +1,7 @@
 const Visit = require('../models/Visit');
 const Place = require('../models/Place');
 
-const MAX_DISTANCE = 50; // meters
+const MAX_DISTANCE = 30; // meters
 const REQUIRED_DURATION = 30; // minutes
 
 
