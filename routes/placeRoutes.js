@@ -1,0 +1,136 @@
+const express = require('express');
+const router = express.Router();
+
+const isAuth = require('../middleware/isAuth');
+const authorize = require('../middleware/authorize');
+
+const {
+    createPlace,
+    getMyPlaces,
+    getMyPlaceById,
+    updatePlace,
+    getPlaces,
+    getNearbyPlaces,
+    getPlaceById,
+    getAllPlacesForAdmin,
+    approvePlace,
+    rejectPlace,
+    deletePlace,
+    getOwnerDashboard
+} = require('../controllers/placeController');
+
+
+// ==========================================
+// EXPLORER / PUBLIC
+// ==========================================
+
+// Get all approved places
+router.get(
+    '/',
+    getPlaces
+);
+
+// Get nearby places
+router.get(
+    '/nearby',
+    isAuth,
+    authorize('explorer'),
+    getNearbyPlaces
+);
+
+
+// ==========================================
+// OWNER
+// ==========================================
+
+// Create place
+router.post(
+    '/owner',
+    isAuth,
+    authorize('owner'),
+    createPlace
+);
+
+// Get my places
+router.get(
+    '/owner/my-places',
+    isAuth,
+    authorize('owner'),
+    getMyPlaces
+);
+
+// Get one of my places
+router.get(
+    '/owner/my-places/:id',
+    isAuth,
+    authorize('owner'),
+    getMyPlaceById
+);
+
+
+// Update my place
+router.patch(
+    '/owner/:id',
+    isAuth,
+    authorize('owner'),
+    updatePlace
+);
+
+
+// ==========================================
+// ADMIN
+// ==========================================
+
+// Get all places
+router.get(
+    '/admin/all',
+    isAuth,
+    authorize('admin'),
+    getAllPlacesForAdmin
+);
+
+// Approve place
+router.patch(
+    '/admin/:id/approve',
+    isAuth,
+    authorize('admin'),
+    approvePlace
+);
+
+// Reject place
+router.patch(
+    '/admin/:id/reject',
+    isAuth,
+    authorize('admin'),
+    rejectPlace
+);
+
+// Delete place
+router.delete(
+    '/admin/:id',
+    isAuth,
+    authorize('admin'),
+    deletePlace
+);
+// ==========================================
+// OWNER - DASHBOARD
+// ==========================================
+
+router.get(
+    '/owner/dashboard',
+    isAuth,
+    authorize('owner'),
+    getOwnerDashboard
+);
+
+// ==========================================
+// PLACE BY ID
+// ==========================================
+
+router.get(
+    '/:id',
+    getPlaceById
+);
+
+
+module.exports = router;
