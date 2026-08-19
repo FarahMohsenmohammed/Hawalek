@@ -673,21 +673,64 @@ exports.rejectPlace = async (req, res, next) => {
 
 
 // ==========================================
-// ADMIN - DELETE PLACE
+//  - DELETE PLACE
+// ==========================================
+
+// ==========================================
+// OWNER - DELETE MY PLACE
+// ==========================================
+
+exports.deleteMyPlace = async (req, res, next) => {
+    try {
+
+        const place = await Place.findOne({
+            _id: req.params.id,
+            owner: req.userId
+        });
+
+        if (!place) {
+            const error = new Error(
+                'Place not found or you are not the owner'
+            );
+
+            error.statusCode = 404;
+            throw error;
+        }
+
+        await Place.findByIdAndDelete(place._id);
+
+        res.status(200).json({
+            message: 'Your place has been deleted successfully'
+        });
+
+    } catch (err) {
+
+        if (!err.statusCode) {
+            err.statusCode = 500;
+        }
+
+        next(err);
+    }
+};
+
+
+// ==========================================
+// ADMIN - DELETE ANY PLACE
 // ==========================================
 
 exports.deletePlace = async (req, res, next) => {
     try {
 
-        const place = await Place.findByIdAndDelete(
-            req.params.id
-        );
+        const place = await Place.findById(req.params.id);
 
         if (!place) {
             const error = new Error('Place not found');
+
             error.statusCode = 404;
             throw error;
         }
+
+        await Place.findByIdAndDelete(place._id);
 
         res.status(200).json({
             message: 'Place deleted successfully'

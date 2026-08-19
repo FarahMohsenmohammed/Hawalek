@@ -1,4 +1,5 @@
 const express = require('express');
+
 const router = express.Router();
 
 const isAuth = require('../middleware/isAuth');
@@ -16,7 +17,7 @@ const {
     approvePlace,
     rejectPlace,
     deletePlace,
-    getOwnerDashboard
+    deleteMyPlace
 } = require('../controllers/placeController');
 
 
@@ -29,6 +30,7 @@ router.get(
     '/',
     getPlaces
 );
+
 
 // Get nearby places
 router.get(
@@ -51,6 +53,7 @@ router.post(
     createPlace
 );
 
+
 // Get my places
 router.get(
     '/owner/my-places',
@@ -58,6 +61,7 @@ router.get(
     authorize('owner'),
     getMyPlaces
 );
+
 
 // Get one of my places
 router.get(
@@ -77,6 +81,15 @@ router.patch(
 );
 
 
+// Delete my place
+router.delete(
+    '/owner/:id',
+    isAuth,
+    authorize('owner'),
+    deleteMyPlace
+);
+
+
 // ==========================================
 // ADMIN
 // ==========================================
@@ -89,6 +102,7 @@ router.get(
     getAllPlacesForAdmin
 );
 
+
 // Approve place
 router.patch(
     '/admin/:id/approve',
@@ -96,6 +110,7 @@ router.patch(
     authorize('admin'),
     approvePlace
 );
+
 
 // Reject place
 router.patch(
@@ -105,26 +120,18 @@ router.patch(
     rejectPlace
 );
 
-// Delete place
+
+// Admin deletes any place
 router.delete(
     '/admin/:id',
     isAuth,
     authorize('admin'),
     deletePlace
 );
-// ==========================================
-// OWNER - DASHBOARD
-// ==========================================
 
-router.get(
-    '/owner/dashboard',
-    isAuth,
-    authorize('owner'),
-    getOwnerDashboard
-);
 
 // ==========================================
-// PLACE BY ID
+// PUBLIC - PLACE BY ID
 // ==========================================
 
 router.get(
