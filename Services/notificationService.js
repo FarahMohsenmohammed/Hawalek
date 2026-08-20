@@ -6,13 +6,13 @@ const admin = require('../config/firebase');
 // ==========================================
 
 const sendPushNotification = async ({
-    token,
+    fcmToken,
     title,
     body,
     data = {}
 }) => {
 
-    if (!token) {
+    if (!fcmToken) {
         console.log('No FCM token found. Push notification skipped.');
         return;
     }
@@ -20,7 +20,7 @@ const sendPushNotification = async ({
     try {
 
         const message = {
-            token,
+            token: fcmToken,
 
             notification: {
                 title,

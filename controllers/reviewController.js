@@ -4,10 +4,11 @@ const Visit = require('../models/Visit');
 const Notification = require('../models/Notification');
 const User = require('../models/User');
 const ReviewReply = require('../models/ReviewReply');
+const AdminReportAlert = require('../models/AdminReportAlert');
 
 const {
     sendPushNotification
-} = require('../services/notificationService');
+} = require('../Services/notificationService');
 
 
 
@@ -281,4 +282,78 @@ exports.deleteReview = async (req, res, next) => {
     }
 };
 
+
+// ==========================================
+// OWNER - REPORT A REVIEW
+// ==========================================
+
+// Owner يعمل ريبورت على ريفيو اتعمل على مكانه، وده بيوصل للأدمن كـ AdminReportAlert
+exports.reportReview = async (req, res, next) => {
+    try {
+        const {
+            reason,
+            description
+        } = req.body;
+
+        if (!reason) {
+            const error = new Error('Reason is required.');
+            error.statusCode = 422;
+            throw error;
+        }
+
+        const review = await Review.findById(req.params.id);
+
+        if (!review) {
+            const error = new Error('Review not found');
+            error.statusCode = 404;
+            throw error;
+        }
+
+        // لازم يكون المكان بتاع الـ owner ده فعلاً
+        const place = await Place.findById(review.place);
+
+        if (!place || place.owner.toString() !== req.userId) {
+            const error = new Error(
+                'You can only report reviews on your own place'
+            );
+            error.statusCode = 403;
+            throw error;
+        }
+
+        // منع تكرار نفس الريبورت وهو لسه pending
+        const existingPendingReport = await AdminReportAlert.findOne({
+            targetType: 'review',
+            targetId: review._id,
+            reporter: req.userId,
+            status: 'pending'
+        });
+
+        if (existingPendingReport) {
+            const error = new Error(
+                'You already reported this review and it is still pending review.'
+            );
+            error.statusCode = 409;
+            throw error;
+        }
+
+        const alert = await AdminReportAlert.create({
+            reporter: req.userId,
+            alertType: 'review_flagged',
+            targetType: 'review',
+            targetId: review._id,
+            title: `Review reported on "${place.placeName}"`,
+            description,
+            reason
+        });
+
+        res.status(201).json({
+            message: 'Review reported successfully. An admin will review it.',
+            alert
+        });
+
+    } catch (err) {
+        if (!err.statusCode) err.statusCode = 500;
+        next(err);
+    }
+};
 

@@ -6,13 +6,13 @@ const adminReportAlertSchema = new mongoose.Schema({
 
     alertType: {
         type: String,
-        enum: ['place_pending', 'user_flagged'],   // 👈 النوعين بس دلوقتي
+        enum: ['place_pending', 'user_flagged', 'review_flagged'],
         required: true
     },
 
     targetType: {
         type: String,
-        enum: ['place', 'user'],   // متطابق مع alertType
+        enum: ['place', 'user', 'review'],   // متطابق مع alertType
         required: true
     },
     targetId: { type: mongoose.Schema.Types.ObjectId, required: true },

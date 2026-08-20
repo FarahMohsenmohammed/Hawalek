@@ -8,10 +8,12 @@ const {
     getMyReviews,
     updateReview,
     deleteReview,
-    likeReview
+    likeReview,
+    reportReview
 } = require('../controllers/reviewController');
 
 const isAuth = require('../middleware/isAuth');
+const authorize = require('../middleware/authorize');
 
 
 // ==========================================
@@ -62,6 +64,19 @@ router.post(
     '/:id/like',
     isAuth,
     likeReview
+);
+
+
+// ==========================================
+// OWNER
+// ==========================================
+
+// Owner reports a review on his own place
+router.post(
+    '/:id/report',
+    isAuth,
+    authorize('owner'),
+    reportReview
 );
 
 module.exports = router;

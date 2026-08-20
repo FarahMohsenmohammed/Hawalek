@@ -7,6 +7,12 @@ const notificationSchema = new mongoose.Schema({
         required: true
     },
 
+    sender: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        default: null
+    },
+
     title: {
         type: String,
         required: true
@@ -26,7 +32,8 @@ const notificationSchema = new mongoose.Schema({
             'new_place',
             'system',
             'moderation',
-            'order_update'
+            'order_update',
+            'owner_message'
         ],
         required: true
     },

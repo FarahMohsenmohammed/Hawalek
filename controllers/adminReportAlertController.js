@@ -1,6 +1,7 @@
 const AdminReportAlert = require('../models/AdminReportAlert');
 const Place = require('../models/Place');
 const User = require('../models/User');
+const Review = require('../models/Review');
 
 exports.createAlert = async (req, res, next) => {
     try {
@@ -59,19 +60,40 @@ exports.resolveAlert = async (req, res, next) => {
             throw error;
         }
 
-        const { action } = req.body; // 'approve' | 'reject' | 'suspend' | 'dismiss'
+        // action: place -> 'approve'|'reject' | user -> 'suspend'|'activate'
+        // review -> 'delete'|'keep' | أي نوع -> 'dismiss'
+        const { action } = req.body;
+
+        // لو الأدمن هيعمل dismiss، منلمسش الـ target خالص (place/user/review)
+        if (action === 'dismiss') {
+            alert.status = 'dismissed';
+            await alert.save();
+
+            return res.status(200).json({
+                message: 'Alert dismissed',
+                alert
+            });
+        }
 
         if (alert.targetType === 'place') {
             const newStatus = action === 'approve' ? 'approved' : 'rejected';
             await Place.findByIdAndUpdate(alert.targetId, { approvalStatus: newStatus });
         }
 
-        if (alert.targetType === 'user') {
+        else if (alert.targetType === 'user') {
             const newStatus = action === 'suspend' ? 'suspended' : 'active';
             await User.findByIdAndUpdate(alert.targetId, { status: newStatus });
         }
 
-        alert.status = action === 'dismiss' ? 'dismissed' : 'reviewed';
+        else if (alert.targetType === 'review') {
+            // الأدمن يقرر يمسح الريفيو المُبلَّغ عنه أو يسيبه زي ما هو
+            if (action === 'delete') {
+                await Review.findByIdAndDelete(alert.targetId);
+            }
+            // action === 'keep' -> مفيش أي تغيير على الريفيو
+        }
+
+        alert.status = 'reviewed';
         await alert.save();
 
         res.status(200).json({ message: 'Alert resolved', alert });
