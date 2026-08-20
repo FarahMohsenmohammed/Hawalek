@@ -5,6 +5,7 @@ const router = express.Router();
 const {
     signup,
     login,
+    adminLogin,
     forgotPassword,
     resetPassword,
     googleAuth,
@@ -13,7 +14,8 @@ const {
     updateProfilePicture
 } = require('../controllers/authController');
 
-const createUpload = require('../config/cloudinary');
+const createUpload =
+    require('../config/cloudinary');
 
 const profileUpload =
     createUpload('profile-images');
@@ -34,6 +36,16 @@ router.post(
 router.post(
     '/login',
     login
+);
+
+
+// ==========================================
+// ADMIN AUTH
+// ==========================================
+
+router.post(
+    '/admin/login',
+    adminLogin
 );
 
 

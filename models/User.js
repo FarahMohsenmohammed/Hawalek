@@ -58,6 +58,15 @@ const userSchema = new mongoose.Schema({
         default: null
     },
 
+    // Bumped whenever every existing JWT for this user should be
+    // invalidated at once (password reset, admin-forced logout, account
+    // compromise, etc). The isAuth middleware compares this against the
+    // tokenVersion baked into the JWT payload and rejects mismatches.
+    tokenVersion: {
+        type: Number,
+        default: 0
+    },
+
     role: {
         type: String,
         enum: ['explorer', 'owner', 'admin'],

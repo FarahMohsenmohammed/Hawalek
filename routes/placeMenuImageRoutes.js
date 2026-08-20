@@ -10,20 +10,25 @@ const {
 } = require('../controllers/placeMenuImageController');
 
 const isAuth = require('../middleware/isAuth');
+const authorize = require('../middleware/authorize');
 
 const menuUpload = createUpload('place-menu-images');
 
 
 // Add menu image
+// authorize() is a cheap defense-in-depth check (rejects non-owner/admin
+// roles before touching the DB); the controller still separately verifies
+// the caller actually owns the specific place in req.body.place.
 router.post(
     '/',
     isAuth,
+    authorize('owner', 'admin'),
     menuUpload.single('image'),
     addMenuImage
 );
 
 
-// Get menu images by place
+// Get menu images by place (public read)
 router.get(
     '/place/:placeId',
     getMenuImagesByPlace
@@ -34,6 +39,7 @@ router.get(
 router.delete(
     '/:id',
     isAuth,
+    authorize('owner', 'admin'),
     deleteMenuImage
 );
 

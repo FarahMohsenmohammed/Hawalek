@@ -1,23 +1,88 @@
+const mongoose = require('mongoose');
+
 const Place = require('../models/Place');
 const User = require('../models/User');
 const Notification = require('../models/Notification');
 const Review = require('../models/Review');
+const PlaceMenuImage = require('../models/PlaceMenuImage');
+const PlaceImage = require('../models/PlaceImage');
+const cloudinary = require('cloudinary').v2;
 
 const {
     sendPushNotification
 } = require('../services/notificationService');
 
+const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+
+// Fields that materially change what an admin approved. If an owner edits
+// any of these on an already-approved place, the place must go back to
+// 'pending' - otherwise an owner could swap out an approved listing for
+// something completely different without any re-review.
+const APPROVAL_SENSITIVE_FIELDS = [
+    'category',
+    'district',
+    'placeName',
+    'address',
+    'location',
+    'businessPhones'
+];
+
+const extractCloudinaryPublicId = (imageUrl) => {
+
+    if (!imageUrl || !imageUrl.includes('/upload/')) {
+        return null;
+    }
+
+    const afterUpload = imageUrl.split('/upload/')[1];
+
+    if (!afterUpload) return null;
+
+    return afterUpload
+        .split('/')
+        .slice(1)
+        .join('/')
+        .replace(/\.[^/.]+$/, '');
+};
+
+// Removes every PlaceMenuImage + PlaceImage attached to a place, and their
+// Cloudinary assets, so deleting a place doesn't leave orphaned records
+// and unused storage behind.
+const cascadeDeletePlaceImages = async (placeId) => {
+
+    const menuImages = await PlaceMenuImage.find({ place: placeId });
+    const menuImageIds = menuImages.map(m => m._id);
+
+    const placeImages = menuImageIds.length
+        ? await PlaceImage.find({ menuImage: { $in: menuImageIds } })
+        : [];
+
+    const allImages = [...menuImages, ...placeImages];
+
+    await Promise.allSettled(
+        allImages.map(async (doc) => {
+            const publicId = extractCloudinaryPublicId(doc.imageUrl);
+            if (publicId) {
+                try {
+                    await cloudinary.uploader.destroy(publicId);
+                } catch (cloudErr) {
+                    console.log('Cloudinary cleanup failed:', cloudErr.message);
+                }
+            }
+        })
+    );
+
+    if (menuImageIds.length) {
+        await PlaceImage.deleteMany({ menuImage: { $in: menuImageIds } });
+    }
+
+    await PlaceMenuImage.deleteMany({ place: placeId });
+};
+
 
 // ==========================================
-// OWNER
+// OWNER - CREATE PLACE
 // ==========================================
 
-// Owner creates a place
-// ==========================================
-// OWNER
-// ==========================================
-
-// Owner creates a place
 exports.createPlace = async (req, res, next) => {
     try {
         const {
@@ -45,13 +110,23 @@ exports.createPlace = async (req, res, next) => {
             throw error;
         }
 
-        const subscriptionStartDate = new Date();
+        if (category && !isValidObjectId(category)) {
+            const error = new Error('Invalid category id');
+            error.statusCode = 400;
+            throw error;
+        }
 
-        const subscriptionExpiresAt = new Date(
-            subscriptionStartDate.getTime() +
-            duration * 24 * 60 * 60 * 1000
-        );
+        if (district && !isValidObjectId(district)) {
+            const error = new Error('Invalid district id');
+            error.statusCode = 400;
+            throw error;
+        }
 
+        // subscriptionStartDate / subscriptionExpiresAt are no longer set
+        // here - the Place model's pre('save') hook computes
+        // subscriptionExpiresAt automatically from subscriptionStartDate
+        // (defaults to now) + subscriptionDuration, so there's a single
+        // source of truth for that calculation.
         const place = await Place.create({
             owner: req.userId,
 
@@ -68,8 +143,6 @@ exports.createPlace = async (req, res, next) => {
             isOpen24h,
 
             subscriptionDuration: duration,
-            subscriptionStartDate,
-            subscriptionExpiresAt,
             subscriptionStatus: 'active',
 
             // Admin must approve first
@@ -82,6 +155,11 @@ exports.createPlace = async (req, res, next) => {
         });
 
     } catch (err) {
+
+        if (err.name === 'ValidationError') {
+            err.statusCode = 422;
+        }
+
         if (!err.statusCode) {
             err.statusCode = 500;
         }
@@ -90,11 +168,11 @@ exports.createPlace = async (req, res, next) => {
     }
 };
 
+
 // ==========================================
 // OWNER - MY PLACES
 // ==========================================
 
-// Owner gets his own places
 exports.getMyPlaces = async (req, res, next) => {
     try {
         const places = await Place.find({
@@ -115,9 +193,15 @@ exports.getMyPlaces = async (req, res, next) => {
 };
 
 
-// Owner gets one of his own places
 exports.getMyPlaceById = async (req, res, next) => {
     try {
+
+        if (!isValidObjectId(req.params.id)) {
+            const error = new Error('Invalid place id');
+            error.statusCode = 400;
+            throw error;
+        }
+
         const place = await Place.findOne({
             _id: req.params.id,
             owner: req.userId
@@ -143,16 +227,19 @@ exports.getMyPlaceById = async (req, res, next) => {
 };
 
 
-// Owner updates his place
-// ==========================================
-// OWNER - UPDATE PLACE
-// ==========================================
 // ==========================================
 // OWNER - UPDATE PLACE
 // ==========================================
 
 exports.updatePlace = async (req, res, next) => {
     try {
+
+        if (!isValidObjectId(req.params.id)) {
+            const error = new Error('Invalid place id');
+            error.statusCode = 400;
+            throw error;
+        }
+
         const place = await Place.findOne({
             _id: req.params.id,
             owner: req.userId
@@ -178,10 +265,20 @@ exports.updatePlace = async (req, res, next) => {
         } = req.body;
 
         if (category !== undefined) {
+            if (!isValidObjectId(category)) {
+                const error = new Error('Invalid category id');
+                error.statusCode = 400;
+                throw error;
+            }
             place.category = category;
         }
 
         if (district !== undefined) {
+            if (!isValidObjectId(district)) {
+                const error = new Error('Invalid district id');
+                error.statusCode = 400;
+                throw error;
+            }
             place.district = district;
         }
 
@@ -217,6 +314,15 @@ exports.updatePlace = async (req, res, next) => {
             place.isOpen24h = isOpen24h;
         }
 
+        // If anything the admin actually reviewed has changed on an
+        // already-approved place, send it back to pending re-review.
+        const touchedApprovalSensitiveField = APPROVAL_SENSITIVE_FIELDS
+            .some(field => place.isModified(field));
+
+        if (touchedApprovalSensitiveField && place.approvalStatus === 'approved') {
+            place.approvalStatus = 'pending';
+        }
+
         await place.save();
 
         res.status(200).json({
@@ -225,6 +331,11 @@ exports.updatePlace = async (req, res, next) => {
         });
 
     } catch (err) {
+
+        if (err.name === 'ValidationError') {
+            err.statusCode = 422;
+        }
+
         if (!err.statusCode) {
             err.statusCode = 500;
         }
@@ -232,6 +343,8 @@ exports.updatePlace = async (req, res, next) => {
         next(err);
     }
 };
+
+
 // ==========================================
 // OWNER - DASHBOARD
 // ==========================================
@@ -239,16 +352,11 @@ exports.updatePlace = async (req, res, next) => {
 exports.getOwnerDashboard = async (req, res, next) => {
     try {
 
-        // Get all places owned by current owner
         const places = await Place.find({
             owner: req.userId
         })
             .populate('category', 'name')
             .populate('district', 'name cityName');
-
-        // ==========================================
-        // OWNER HAS NO PLACES
-        // ==========================================
 
         if (!places.length) {
             return res.status(200).json({
@@ -259,12 +367,7 @@ exports.getOwnerDashboard = async (req, res, next) => {
             });
         }
 
-        // Get IDs of owner's places
         const placeIds = places.map(place => place._id);
-
-        // ==========================================
-        // REVIEWS STATISTICS
-        // ==========================================
 
         const reviewStats = await Review.aggregate([
             {
@@ -277,33 +380,19 @@ exports.getOwnerDashboard = async (req, res, next) => {
             {
                 $group: {
                     _id: null,
-
-                    totalReviews: {
-                        $sum: 1
-                    },
-
-                    averageRating: {
-                        $avg: '$rating'
-                    }
+                    totalReviews: { $sum: 1 },
+                    averageRating: { $avg: '$rating' }
                 }
             }
         ]);
 
         const totalReviews =
-            reviewStats.length > 0
-                ? reviewStats[0].totalReviews
-                : 0;
+            reviewStats.length > 0 ? reviewStats[0].totalReviews : 0;
 
         const averageRating =
             reviewStats.length > 0
-                ? Number(
-                    reviewStats[0].averageRating.toFixed(1)
-                )
+                ? Number(reviewStats[0].averageRating.toFixed(1))
                 : 0;
-
-        // ==========================================
-        // RESPONSE
-        // ==========================================
 
         res.status(200).json({
             totalPlaces: places.length,
@@ -322,12 +411,10 @@ exports.getOwnerDashboard = async (req, res, next) => {
 };
 
 
-
 // ==========================================
 // EXPLORER / PUBLIC
 // ==========================================
 
-// Explorer gets approved + active places
 exports.getPlaces = async (req, res, next) => {
     try {
         const {
@@ -351,11 +438,11 @@ exports.getPlaces = async (req, res, next) => {
             };
         }
 
-        if (category) {
+        if (category && isValidObjectId(category)) {
             filter.category = category;
         }
 
-        if (district) {
+        if (district && isValidObjectId(district)) {
             filter.district = district;
         }
 
@@ -376,9 +463,15 @@ exports.getPlaces = async (req, res, next) => {
 };
 
 
-// Explorer gets one approved + active place
 exports.getPlaceById = async (req, res, next) => {
     try {
+
+        if (!isValidObjectId(req.params.id)) {
+            const error = new Error('Invalid place id');
+            error.statusCode = 400;
+            throw error;
+        }
+
         const place = await Place.findOne({
             _id: req.params.id,
             approvalStatus: 'approved',
@@ -433,7 +526,6 @@ exports.getNearbyPlaces = async (req, res, next) => {
 
         const [longitude, latitude] = user.location.coordinates;
 
-        // Search radius = 5 kilometers
         const MAX_DISTANCE = 5000;
 
         const places = await Place.find({
@@ -447,10 +539,7 @@ exports.getNearbyPlaces = async (req, res, next) => {
                 $near: {
                     $geometry: {
                         type: 'Point',
-                        coordinates: [
-                            longitude,
-                            latitude
-                        ]
+                        coordinates: [longitude, latitude]
                     },
                     $maxDistance: MAX_DISTANCE
                 }
@@ -479,7 +568,6 @@ exports.getNearbyPlaces = async (req, res, next) => {
 // ADMIN
 // ==========================================
 
-// Admin gets all places
 exports.getAllPlacesForAdmin = async (req, res, next) => {
     try {
         const places = await Place.find()
@@ -506,6 +594,12 @@ exports.getAllPlacesForAdmin = async (req, res, next) => {
 exports.approvePlace = async (req, res, next) => {
     try {
 
+        if (!isValidObjectId(req.params.id)) {
+            const error = new Error('Invalid place id');
+            error.statusCode = 400;
+            throw error;
+        }
+
         const place = await Place.findByIdAndUpdate(
             req.params.id,
             {
@@ -523,11 +617,6 @@ exports.approvePlace = async (req, res, next) => {
             throw error;
         }
 
-
-        // ==========================================
-        // FIND NEARBY EXPLORERS
-        // ==========================================
-
         const nearbyExplorers = await User.find({
             role: 'explorer',
             status: 'active',
@@ -543,32 +632,17 @@ exports.approvePlace = async (req, res, next) => {
             }
         });
 
-
-        // ==========================================
-        // CREATE NOTIFICATION
-        // ==========================================
-
         for (const explorer of nearbyExplorers) {
 
             try {
 
                 await Notification.create({
                     user: explorer._id,
-
                     title: 'New place near you',
-
-                    body:
-                        `${place.placeName} is now available near you.`,
-
+                    body: `${place.placeName} is now available near you.`,
                     type: 'new_place',
-
                     isRead: false
                 });
-
-
-                // ==========================================
-                // PUSH NOTIFICATION
-                // ==========================================
 
                 if (explorer.fcmToken) {
 
@@ -576,49 +650,28 @@ exports.approvePlace = async (req, res, next) => {
 
                         await sendPushNotification({
                             fcmToken: explorer.fcmToken,
-
                             title: 'New place near you',
-
-                            body:
-                                `${place.placeName} is now available near you.`,
-
+                            body: `${place.placeName} is now available near you.`,
                             data: {
                                 type: 'new_place',
-
-                                placeId:
-                                    place._id.toString()
+                                placeId: place._id.toString()
                             }
                         });
 
                     } catch (pushError) {
-
-                        // Push notification failure
-                        // should not cancel the database notification
-
-                        console.log(
-                            'Push notification failed:',
-                            pushError.message
-                        );
+                        console.log('Push notification failed:', pushError.message);
                     }
                 }
 
             } catch (notificationError) {
-
-                console.log(
-                    'Notification creation failed:',
-                    notificationError.message
-                );
+                console.log('Notification creation failed:', notificationError.message);
             }
         }
 
-
         res.status(200).json({
             message: 'Place approved successfully',
-
             place,
-
-            notificationsSent:
-                nearbyExplorers.length
+            notificationsSent: nearbyExplorers.length
         });
 
     } catch (err) {
@@ -638,6 +691,12 @@ exports.approvePlace = async (req, res, next) => {
 
 exports.rejectPlace = async (req, res, next) => {
     try {
+
+        if (!isValidObjectId(req.params.id)) {
+            const error = new Error('Invalid place id');
+            error.statusCode = 400;
+            throw error;
+        }
 
         const place = await Place.findByIdAndUpdate(
             req.params.id,
@@ -673,15 +732,17 @@ exports.rejectPlace = async (req, res, next) => {
 
 
 // ==========================================
-//  - DELETE PLACE
-// ==========================================
-
-// ==========================================
 // OWNER - DELETE MY PLACE
 // ==========================================
 
 exports.deleteMyPlace = async (req, res, next) => {
     try {
+
+        if (!isValidObjectId(req.params.id)) {
+            const error = new Error('Invalid place id');
+            error.statusCode = 400;
+            throw error;
+        }
 
         const place = await Place.findOne({
             _id: req.params.id,
@@ -696,6 +757,10 @@ exports.deleteMyPlace = async (req, res, next) => {
             error.statusCode = 404;
             throw error;
         }
+
+        // Clean up dependent menu/place images (DB + Cloudinary) before
+        // removing the place itself, so nothing is left orphaned.
+        await cascadeDeletePlaceImages(place._id);
 
         await Place.findByIdAndDelete(place._id);
 
@@ -721,14 +786,21 @@ exports.deleteMyPlace = async (req, res, next) => {
 exports.deletePlace = async (req, res, next) => {
     try {
 
+        if (!isValidObjectId(req.params.id)) {
+            const error = new Error('Invalid place id');
+            error.statusCode = 400;
+            throw error;
+        }
+
         const place = await Place.findById(req.params.id);
 
         if (!place) {
             const error = new Error('Place not found');
-
             error.statusCode = 404;
             throw error;
         }
+
+        await cascadeDeletePlaceImages(place._id);
 
         await Place.findByIdAndDelete(place._id);
 

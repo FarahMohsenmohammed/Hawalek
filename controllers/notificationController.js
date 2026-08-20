@@ -1,6 +1,38 @@
+const mongoose = require('mongoose');
 const Notification = require('../models/Notification');
 const User = require('../models/User');
 const { sendPushNotification } = require('../Services/notificationService');
+
+const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+
+const MAX_TITLE_LENGTH = 150;
+const MAX_MESSAGE_LENGTH = 1000;
+
+const validateMessagePayload = (rawTitle, rawMessage) => {
+
+    const message = (rawMessage || '').trim();
+    const title = (rawTitle || '').trim();
+
+    if (!message) {
+        const error = new Error('Message text is required.');
+        error.statusCode = 422;
+        throw error;
+    }
+
+    if (message.length > MAX_MESSAGE_LENGTH) {
+        const error = new Error(`Message is too long (max ${MAX_MESSAGE_LENGTH} characters).`);
+        error.statusCode = 422;
+        throw error;
+    }
+
+    if (title.length > MAX_TITLE_LENGTH) {
+        const error = new Error(`Title is too long (max ${MAX_TITLE_LENGTH} characters).`);
+        error.statusCode = 422;
+        throw error;
+    }
+
+    return { title, message };
+};
 
 
 // ==========================================
@@ -34,6 +66,12 @@ exports.getMyNotifications = async (req, res, next) => {
 
 exports.markAsRead = async (req, res, next) => {
     try {
+
+        if (!isValidObjectId(req.params.id)) {
+            const error = new Error('Invalid notification id.');
+            error.statusCode = 400;
+            throw error;
+        }
 
         const notification = await Notification.findOneAndUpdate(
             {
@@ -70,18 +108,21 @@ exports.markAsRead = async (req, res, next) => {
 // ==========================================
 // OWNER - SEND MESSAGE TO ONE EXPLORER
 // ==========================================
+// NOTE: this endpoint must be protected by isAuth + authorize('owner')
+// at the route level - it does not check req.userRole itself.
 
 exports.sendToExplorer = async (req, res, next) => {
     try {
 
         const { explorerId } = req.params;
-        const { title, message } = req.body;
 
-        if (!message) {
-            const error = new Error('Message text is required.');
-            error.statusCode = 422;
+        if (!isValidObjectId(explorerId)) {
+            const error = new Error('Invalid explorer id.');
+            error.statusCode = 400;
             throw error;
         }
+
+        const { title, message } = validateMessagePayload(req.body.title, req.body.message);
 
         const explorer = await User.findOne({
             _id: explorerId,
@@ -139,17 +180,14 @@ exports.sendToExplorer = async (req, res, next) => {
 // ==========================================
 // OWNER - BROADCAST MESSAGE TO ALL EXPLORERS
 // ==========================================
+// NOTE: this endpoint must be protected by isAuth + authorize('owner')
+// at the route level, and should sit behind a rate limiter (e.g. a few
+// broadcasts per owner per day) since it fans out to every explorer.
 
 exports.broadcastToExplorers = async (req, res, next) => {
     try {
 
-        const { title, message } = req.body;
-
-        if (!message) {
-            const error = new Error('Message text is required.');
-            error.statusCode = 422;
-            throw error;
-        }
+        const { title, message } = validateMessagePayload(req.body.title, req.body.message);
 
         const explorers = await User.find({
             role: 'explorer',
@@ -173,13 +211,25 @@ exports.broadcastToExplorers = async (req, res, next) => {
             type: 'owner_message'
         }));
 
-        await Notification.insertMany(notificationDocs);
+        // Batch inserts/pushes so a very large audience doesn't hold the
+        // request open (and doesn't send thousands of concurrent push
+        // requests at once). For large-scale deployments, move this to a
+        // background job/queue instead of doing it inline in the request.
+        const BATCH_SIZE = 500;
 
-        // بعت الـ push لكل اللي عندهم fcmToken، من غير ما فشل واحد يوقف الباقي
-        await Promise.allSettled(
-            explorers
-                .filter(explorer => explorer.fcmToken)
-                .map(explorer =>
+        for (let i = 0; i < notificationDocs.length; i += BATCH_SIZE) {
+            await Notification.insertMany(notificationDocs.slice(i, i + BATCH_SIZE));
+        }
+
+        const explorersWithToken = explorers.filter(explorer => explorer.fcmToken);
+
+        for (let i = 0; i < explorersWithToken.length; i += BATCH_SIZE) {
+
+            const batch = explorersWithToken.slice(i, i + BATCH_SIZE);
+
+            // لا تخلي فشل واحد يوقف الباقي
+            await Promise.allSettled(
+                batch.map(explorer =>
                     sendPushNotification({
                         fcmToken: explorer.fcmToken,
                         title: notificationTitle,
@@ -187,7 +237,8 @@ exports.broadcastToExplorers = async (req, res, next) => {
                         data: { type: 'owner_message' }
                     })
                 )
-        );
+            );
+        }
 
         res.status(201).json({
             message: 'Message broadcasted to all explorers successfully.',
@@ -208,17 +259,13 @@ exports.broadcastToExplorers = async (req, res, next) => {
 // ==========================================
 // OWNER - SEND MESSAGE TO ADMINS
 // ==========================================
+// NOTE: this endpoint must be protected by isAuth + authorize('owner')
+// at the route level.
 
 exports.sendToAdmins = async (req, res, next) => {
     try {
 
-        const { title, message } = req.body;
-
-        if (!message) {
-            const error = new Error('Message text is required.');
-            error.statusCode = 422;
-            throw error;
-        }
+        const { title, message } = validateMessagePayload(req.body.title, req.body.message);
 
         const admins = await User.find({
             role: 'admin',

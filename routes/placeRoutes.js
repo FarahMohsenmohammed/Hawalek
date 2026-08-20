@@ -133,6 +133,9 @@ router.delete(
 // ==========================================
 // PUBLIC - PLACE BY ID
 // ==========================================
+// NOTE: this must stay LAST - it's a catch-all ':id' pattern that would
+// otherwise swallow routes like '/nearby' or '/owner/...' if moved above
+// them.
 
 router.get(
     '/:id',
