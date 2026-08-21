@@ -9,6 +9,7 @@ const {
     createPlace,
     getMyPlaces,
     getMyPlaceById,
+    getMyPlaceFullDetails,
     updatePlace,
     getPlaces,
     getNearbyPlaces,
@@ -63,12 +64,22 @@ router.get(
 );
 
 
-// Get one of my places
+// Get one of my places (place data only)
 router.get(
     '/owner/my-places/:id',
     isAuth,
     authorize('owner'),
     getMyPlaceById
+);
+
+
+// Get one of my places with everything: menu images, place images,
+// and review stats, all in one response.
+router.get(
+    '/owner/my-places/:id/full',
+    isAuth,
+    authorize('owner'),
+    getMyPlaceFullDetails
 );
 
 

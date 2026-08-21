@@ -193,6 +193,10 @@ exports.getMyPlaces = async (req, res, next) => {
 };
 
 
+// Owner gets one of his own places - place data only. Images and review
+// stats are separate concerns, fetched through their own endpoints (or
+// through getMyPlaceFullDetails below if the caller wants everything at
+// once).
 exports.getMyPlaceById = async (req, res, next) => {
     try {
 
@@ -216,6 +220,80 @@ exports.getMyPlaceById = async (req, res, next) => {
         }
 
         res.status(200).json(place);
+
+    } catch (err) {
+        if (!err.statusCode) {
+            err.statusCode = 500;
+        }
+
+        next(err);
+    }
+};
+
+
+// Owner gets everything about one of his places in a single call: the
+// place data, its menu images, its place images, and review stats scoped
+// to that place. Separate from getMyPlaceById so callers can choose the
+// lightweight place-only response or this combined one depending on what
+// the screen actually needs.
+exports.getMyPlaceFullDetails = async (req, res, next) => {
+    try {
+
+        if (!isValidObjectId(req.params.id)) {
+            const error = new Error('Invalid place id');
+            error.statusCode = 400;
+            throw error;
+        }
+
+        const place = await Place.findOne({
+            _id: req.params.id,
+            owner: req.userId
+        })
+            .populate('category', 'name')
+            .populate('district', 'name cityName');
+
+        if (!place) {
+            const error = new Error('Place not found');
+            error.statusCode = 404;
+            throw error;
+        }
+
+        const menuImages = await PlaceMenuImage.find({ place: place._id });
+
+        const menuImageIds = menuImages.map(m => m._id);
+
+        const placeImages = menuImageIds.length
+            ? await PlaceImage.find({ menuImage: { $in: menuImageIds } })
+            : [];
+
+        const reviewStats = await Review.aggregate([
+            {
+                $match: { place: place._id }
+            },
+            {
+                $group: {
+                    _id: null,
+                    totalReviews: { $sum: 1 },
+                    averageRating: { $avg: '$rating' }
+                }
+            }
+        ]);
+
+        const totalReviews = reviewStats.length > 0 ? reviewStats[0].totalReviews : 0;
+
+        const averageRating = reviewStats.length > 0
+            ? Number(reviewStats[0].averageRating.toFixed(1))
+            : 0;
+
+        res.status(200).json({
+            place,
+            menuImages,
+            placeImages,
+            reviewStats: {
+                totalReviews,
+                averageRating
+            }
+        });
 
     } catch (err) {
         if (!err.statusCode) {
