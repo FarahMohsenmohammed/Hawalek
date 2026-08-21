@@ -11,6 +11,7 @@ const {
     getMyPlaceById,
     getMyPlaceFullDetails,
     updatePlace,
+    getOwnerDashboard,
     getPlaces,
     getNearbyPlaces,
     getPlaceById,
@@ -63,7 +64,12 @@ router.get(
     getMyPlaces
 );
 
-
+router.get(
+    '/owner/dashboard',
+    isAuth,
+    authorize('owner'),
+    getOwnerDashboard
+);
 // Get one of my places (place data only)
 router.get(
     '/owner/my-places/:id',
