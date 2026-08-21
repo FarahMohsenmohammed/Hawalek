@@ -6,6 +6,7 @@ const Notification = require('../models/Notification');
 const Review = require('../models/Review');
 const PlaceMenuImage = require('../models/PlaceMenuImage');
 const PlaceImage = require('../models/PlaceImage');
+const Settings = require('../models/Settings');
 const cloudinary = require('cloudinary').v2;
 
 const {
@@ -426,6 +427,17 @@ exports.updatePlace = async (req, res, next) => {
 // ==========================================
 // OWNER - DASHBOARD
 // ==========================================
+// A full summary of everything happening across every place the owner
+// has, not just a flat total. Combines:
+//  - overall totals (places / reviews / average rating)
+//  - a per-place breakdown (each place's own review count + rating)
+//  - counts of places by approval status (pending / approved / rejected / flagged)
+//  - subscriptions that are already expired or expiring soon, so the owner
+//    can act on renewals before a place goes dark
+//
+// The "expiring soon" window is admin-configurable (Settings model,
+// subscriptionExpiryWarningDays) rather than a hardcoded number, so an
+// admin can tune it from /settings without a code change.
 
 exports.getOwnerDashboard = async (req, res, next) => {
     try {
@@ -436,23 +448,37 @@ exports.getOwnerDashboard = async (req, res, next) => {
             .populate('category', 'name')
             .populate('district', 'name cityName');
 
+        const { subscriptionExpiryWarningDays } = await Settings.getSingleton();
+
         if (!places.length) {
             return res.status(200).json({
                 totalPlaces: 0,
                 totalReviews: 0,
                 averageRating: 0,
+                approvalStatusCounts: {
+                    pending: 0,
+                    approved: 0,
+                    rejected: 0,
+                    flagged: 0
+                },
+                subscriptionAlerts: {
+                    expired: [],
+                    expiringSoon: []
+                },
                 places: []
             });
         }
 
         const placeIds = places.map(place => place._id);
 
-        const reviewStats = await Review.aggregate([
+        // ==========================================
+        // OVERALL REVIEW TOTALS (all places combined)
+        // ==========================================
+
+        const overallReviewStats = await Review.aggregate([
             {
                 $match: {
-                    place: {
-                        $in: placeIds
-                    }
+                    place: { $in: placeIds }
                 }
             },
             {
@@ -465,18 +491,118 @@ exports.getOwnerDashboard = async (req, res, next) => {
         ]);
 
         const totalReviews =
-            reviewStats.length > 0 ? reviewStats[0].totalReviews : 0;
+            overallReviewStats.length > 0 ? overallReviewStats[0].totalReviews : 0;
 
         const averageRating =
-            reviewStats.length > 0
-                ? Number(reviewStats[0].averageRating.toFixed(1))
+            overallReviewStats.length > 0
+                ? Number(overallReviewStats[0].averageRating.toFixed(1))
                 : 0;
+
+        // ==========================================
+        // PER-PLACE REVIEW BREAKDOWN
+        // ==========================================
+
+        const reviewStatsByPlace = await Review.aggregate([
+            {
+                $match: {
+                    place: { $in: placeIds }
+                }
+            },
+            {
+                $group: {
+                    _id: '$place',
+                    totalReviews: { $sum: 1 },
+                    averageRating: { $avg: '$rating' }
+                }
+            }
+        ]);
+
+        const reviewStatsMap = new Map(
+            reviewStatsByPlace.map(stat => [
+                stat._id.toString(),
+                {
+                    totalReviews: stat.totalReviews,
+                    averageRating: Number(stat.averageRating.toFixed(1))
+                }
+            ])
+        );
+
+        // ==========================================
+        // APPROVAL STATUS COUNTS
+        // ==========================================
+
+        const approvalStatusCounts = {
+            pending: 0,
+            approved: 0,
+            rejected: 0,
+            flagged: 0
+        };
+
+        for (const place of places) {
+            if (Object.prototype.hasOwnProperty.call(approvalStatusCounts, place.approvalStatus)) {
+                approvalStatusCounts[place.approvalStatus] += 1;
+            }
+        }
+
+        // ==========================================
+        // SUBSCRIPTION ALERTS
+        // ==========================================
+
+        const now = new Date();
+        const warningThreshold = new Date(
+            now.getTime() + subscriptionExpiryWarningDays * 24 * 60 * 60 * 1000
+        );
+
+        const expired = [];
+        const expiringSoon = [];
+
+        for (const place of places) {
+
+            const expiresAt = place.subscriptionExpiresAt;
+            if (!expiresAt) continue;
+
+            const alertEntry = {
+                placeId: place._id,
+                placeName: place.placeName,
+                subscriptionExpiresAt: expiresAt
+            };
+
+            if (expiresAt <= now) {
+                expired.push(alertEntry);
+            } else if (expiresAt <= warningThreshold) {
+                expiringSoon.push({
+                    ...alertEntry,
+                    daysRemaining: Math.ceil((expiresAt - now) / (24 * 60 * 60 * 1000))
+                });
+            }
+        }
+
+        // ==========================================
+        // ATTACH PER-PLACE STATS TO EACH PLACE
+        // ==========================================
+
+        const placesWithStats = places.map(place => {
+            const stats = reviewStatsMap.get(place._id.toString()) || {
+                totalReviews: 0,
+                averageRating: 0
+            };
+
+            return {
+                ...place.toObject(),
+                reviewStats: stats
+            };
+        });
 
         res.status(200).json({
             totalPlaces: places.length,
             totalReviews,
             averageRating,
-            places
+            approvalStatusCounts,
+            subscriptionAlerts: {
+                expired,
+                expiringSoon
+            },
+            places: placesWithStats
         });
 
     } catch (err) {
