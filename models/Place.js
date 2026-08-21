@@ -15,7 +15,10 @@ const menuImageSchema = new mongoose.Schema(
 
 const placeSchema = new mongoose.Schema(
     {
-        // Relationships
+        // ==========================================
+        // RELATIONSHIPS
+        // ==========================================
+
         owner: {
             type: mongoose.Schema.Types.ObjectId,
             ref: 'User',
@@ -34,7 +37,10 @@ const placeSchema = new mongoose.Schema(
             required: true
         },
 
-        // Place information
+        // ==========================================
+        // PLACE INFORMATION
+        // ==========================================
+
         placeName: {
             type: String,
             required: true,
@@ -61,10 +67,12 @@ const placeSchema = new mongoose.Schema(
             default: ''
         },
 
-
         menuImages: [menuImageSchema],
 
-        // Location
+        // ==========================================
+        // LOCATION
+        // ==========================================
+
         location: {
             type: {
                 type: String,
@@ -77,59 +85,86 @@ const placeSchema = new mongoose.Schema(
                 required: true,
                 validate: {
                     validator: (value) => {
-                        if (!Array.isArray(value) || value.length !== 2) return false;
+                        if (!Array.isArray(value) || value.length !== 2) {
+                            return false;
+                        }
+
                         const [lng, lat] = value;
-                        return lng >= -180 && lng <= 180 && lat >= -90 && lat <= 90;
+
+                        return (
+                            lng >= -180 &&
+                            lng <= 180 &&
+                            lat >= -90 &&
+                            lat <= 90
+                        );
                     },
-                    message: 'coordinates must be [lng, lat] with lng in [-180,180] and lat in [-90,90]'
+                    message:
+                        'coordinates must be [lng, lat] with lng in [-180,180] and lat in [-90,90]'
                 }
             }
         },
 
-        // Working hours
+        // ==========================================
+        // WORKING HOURS
+        // ==========================================
+
         openingTime: {
             type: String,
-            required: function () { return !this.isOpen24h; }
+            required: function () {
+                return !this.isOpen24h;
+            }
         },
 
         closingTime: {
             type: String,
-            required: function () { return !this.isOpen24h; }
+            required: function () {
+                return !this.isOpen24h;
+            }
         },
+
         isOpen24h: {
             type: Boolean,
             default: false
         },
 
-        // Subscription
+        // ==========================================
+        // SUBSCRIPTION
+        // ==========================================
+
+        // Admin sets this value.
+        // Owner does NOT set it when creating the place.
         subscriptionDuration: {
             type: Number,
-            required: true,
             min: 1
         },
 
+        // Set when admin activates/approves the subscription.
         subscriptionStartDate: {
-            type: Date,
-            default: Date.now,
-            required: true
+            type: Date
         },
 
-        // Auto-computed in the pre-save hook below from
-        // subscriptionStartDate + subscriptionDuration, so it's no longer
-        // possible for it to drift out of sync with those two fields.
-        // subscriptionDuration is assumed to be in days - adjust the hook
-        // if it's meant to be months.
+        // Automatically calculated from:
+        // subscriptionStartDate + subscriptionDuration
         subscriptionExpiresAt: {
             type: Date
         },
 
         subscriptionStatus: {
             type: String,
-            enum: ['active', 'expired', 'cancelled'],
-            default: 'active'
+            enum: [
+                'pending',
+                'active',
+                'expired',
+                'suspended',
+                'cancelled'
+            ],
+            default: 'pending'
         },
 
-        // Admin approval
+        // ==========================================
+        // ADMIN APPROVAL
+        // ==========================================
+
         approvalStatus: {
             type: String,
             enum: [
@@ -146,15 +181,26 @@ const placeSchema = new mongoose.Schema(
     }
 );
 
-// Keep subscriptionExpiresAt consistent with start date + duration whenever
-// either one changes, instead of relying on callers to compute it correctly.
+// ==========================================
+// SUBSCRIPTION EXPIRATION CALCULATION
+// ==========================================
+
 placeSchema.pre('save', function (next) {
 
-    if (this.isModified('subscriptionStartDate') || this.isModified('subscriptionDuration') || this.isNew) {
+    if (
+        this.subscriptionStartDate &&
+        this.subscriptionDuration &&
+        (
+            this.isModified('subscriptionStartDate') ||
+            this.isModified('subscriptionDuration') ||
+            this.isNew
+        )
+    ) {
+        const expires = new Date(this.subscriptionStartDate);
 
-        const start = this.subscriptionStartDate || new Date();
-        const expires = new Date(start);
-        expires.setDate(expires.getDate() + this.subscriptionDuration);
+        expires.setDate(
+            expires.getDate() + this.subscriptionDuration
+        );
 
         this.subscriptionExpiresAt = expires;
     }
@@ -162,16 +208,23 @@ placeSchema.pre('save', function (next) {
     next();
 });
 
-// Nearby places
+// ==========================================
+// GEO INDEX
+// ==========================================
+
 placeSchema.index({
     location: '2dsphere'
 });
 
-// Common query patterns: an owner's places, browsing by category/district,
-// and the admin approval queue.
+// ==========================================
+// COMMON QUERY INDEXES
+// ==========================================
+
 placeSchema.index({ owner: 1 });
 placeSchema.index({ category: 1 });
 placeSchema.index({ district: 1 });
 placeSchema.index({ approvalStatus: 1 });
+placeSchema.index({ subscriptionStatus: 1 });
+placeSchema.index({ subscriptionExpiresAt: 1 });
 
 module.exports = mongoose.model('Place', placeSchema);

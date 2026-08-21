@@ -39,7 +39,7 @@ app.use('/user-interests', require('./routes/userInterestRoutes'));
 app.use('/admin-alerts', require('./routes/adminReportAlertRoutes'));
 app.use('/users', require('./routes/userRoutes'));
 app.use('/visits', require('./routes/visitRoutes'));
-app.use('./settings', require('./routes/settingsRoutes'));
+
 
 // Error handling middleware — لازم يكون آخر حاجة قبل الاتصال بالداتا بيز
 app.use((error, req, res, next) => {
