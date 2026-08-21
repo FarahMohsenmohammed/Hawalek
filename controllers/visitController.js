@@ -11,13 +11,18 @@ const REQUIRED_DURATION = 30; // minutes
 
 exports.checkIn = async (req, res, next) => {
     try {
+
         const {
             placeId,
             latitude,
             longitude
         } = req.body;
 
-        // Validate input
+
+        // ==========================================
+        // VALIDATE INPUT
+        // ==========================================
+
         if (
             !placeId ||
             latitude === undefined ||
@@ -31,7 +36,11 @@ exports.checkIn = async (req, res, next) => {
             throw error;
         }
 
-        // Validate GPS values
+
+        // ==========================================
+        // VALIDATE GPS VALUES
+        // ==========================================
+
         const userLatitude = Number(latitude);
         const userLongitude = Number(longitude);
 
@@ -43,12 +52,19 @@ exports.checkIn = async (req, res, next) => {
             userLongitude < -180 ||
             userLongitude > 180
         ) {
-            const error = new Error('Invalid latitude or longitude.');
+            const error = new Error(
+                'Invalid latitude or longitude.'
+            );
+
             error.statusCode = 422;
             throw error;
         }
 
-        // Find available place
+
+        // ==========================================
+        // FIND AVAILABLE PLACE
+        // ==========================================
+
         const place = await Place.findOne({
             _id: placeId,
             approvalStatus: 'approved',
@@ -67,7 +83,11 @@ exports.checkIn = async (req, res, next) => {
             throw error;
         }
 
-        // User cannot have another active visit
+
+        // ==========================================
+        // USER CAN HAVE ONLY ONE ACTIVE VISIT
+        // ==========================================
+
         const activeVisit = await Visit.findOne({
             user: req.userId,
             status: 'active'
@@ -82,7 +102,11 @@ exports.checkIn = async (req, res, next) => {
             throw error;
         }
 
-        // User cannot visit the same place more than once
+
+        // ==========================================
+        // USER CANNOT VISIT SAME PLACE MORE THAN ONCE
+        // ==========================================
+
         const existingVisit = await Visit.findOne({
             user: req.userId,
             place: placeId
@@ -97,13 +121,21 @@ exports.checkIn = async (req, res, next) => {
             throw error;
         }
 
-        // Place coordinates
+
+        // ==========================================
+        // GET PLACE COORDINATES
+        // ==========================================
+
         const [
             placeLongitude,
             placeLatitude
         ] = place.location.coordinates;
 
-        // Calculate distance
+
+        // ==========================================
+        // CALCULATE DISTANCE
+        // ==========================================
+
         const distance = calculateDistance(
             userLatitude,
             userLongitude,
@@ -111,8 +143,13 @@ exports.checkIn = async (req, res, next) => {
             placeLongitude
         );
 
-        // User must be within 30 meters
+
+        // ==========================================
+        // USER MUST BE WITHIN 30 METERS
+        // ==========================================
+
         if (distance > MAX_DISTANCE) {
+
             const error = new Error(
                 'You are too far from the place to check in.'
             );
@@ -127,22 +164,39 @@ exports.checkIn = async (req, res, next) => {
             throw error;
         }
 
-        // Start visit
+
+        // ==========================================
+        // START VISIT
+        // ==========================================
+
         const visit = await Visit.create({
+
             user: req.userId,
+
             place: placeId,
+
             enteredAt: new Date(),
+
             verificationMethod: 'gps',
-            distanceMeters: Math.round(distance),
+
+            distanceMeters:
+                Math.round(distance),
+
             status: 'active'
         });
 
+
         res.status(201).json({
-            message: 'Visit started successfully.',
+
+            message:
+                'Visit started successfully.',
+
             visit
         });
 
+
     } catch (err) {
+
         if (!err.statusCode) {
             err.statusCode = 500;
         }
@@ -158,11 +212,17 @@ exports.checkIn = async (req, res, next) => {
 
 exports.updateVisitLocation = async (req, res, next) => {
     try {
+
         const {
             placeId,
             latitude,
             longitude
         } = req.body;
+
+
+        // ==========================================
+        // VALIDATE INPUT
+        // ==========================================
 
         if (
             !placeId ||
@@ -177,6 +237,11 @@ exports.updateVisitLocation = async (req, res, next) => {
             throw error;
         }
 
+
+        // ==========================================
+        // VALIDATE GPS
+        // ==========================================
+
         const userLatitude = Number(latitude);
         const userLongitude = Number(longitude);
 
@@ -188,12 +253,19 @@ exports.updateVisitLocation = async (req, res, next) => {
             userLongitude < -180 ||
             userLongitude > 180
         ) {
-            const error = new Error('Invalid latitude or longitude.');
+            const error = new Error(
+                'Invalid latitude or longitude.'
+            );
+
             error.statusCode = 422;
             throw error;
         }
 
-        // Find active visit
+
+        // ==========================================
+        // FIND ACTIVE VISIT
+        // ==========================================
+
         const visit = await Visit.findOne({
             user: req.userId,
             place: placeId,
@@ -209,7 +281,11 @@ exports.updateVisitLocation = async (req, res, next) => {
             throw error;
         }
 
-        // Find place
+
+        // ==========================================
+        // FIND PLACE
+        // ==========================================
+
         const place = await Place.findById(placeId);
 
         if (!place) {
@@ -221,12 +297,21 @@ exports.updateVisitLocation = async (req, res, next) => {
             throw error;
         }
 
+
+        // ==========================================
+        // PLACE COORDINATES
+        // ==========================================
+
         const [
             placeLongitude,
             placeLatitude
         ] = place.location.coordinates;
 
-        // Calculate current distance
+
+        // ==========================================
+        // CALCULATE CURRENT DISTANCE
+        // ==========================================
+
         const distance = calculateDistance(
             userLatitude,
             userLongitude,
@@ -234,12 +319,15 @@ exports.updateVisitLocation = async (req, res, next) => {
             placeLongitude
         );
 
+
         const currentTime = new Date();
 
-        const durationMinutes = calculateDuration(
-            visit.enteredAt,
-            currentTime
-        );
+        const durationMinutes =
+            calculateDuration(
+                visit.enteredAt,
+                currentTime
+            );
+
 
         // ==========================================
         // USER LEFT THE 30-METER RADIUS
@@ -249,22 +337,32 @@ exports.updateVisitLocation = async (req, res, next) => {
 
             visit.exitedAt = currentTime;
 
-            visit.durationMinutes = Number(
-                durationMinutes.toFixed(2)
-            );
+            visit.durationMinutes =
+                Number(
+                    durationMinutes.toFixed(2)
+                );
 
-            visit.distanceMeters = Math.round(distance);
+            visit.distanceMeters =
+                Math.round(distance);
 
+            // Leaving the allowed radius ends
+            // the verification successfully.
+            // If the user leaves before completing
+            // the required duration, the visit is cancelled.
             visit.status = 'cancelled';
 
             await visit.save();
 
+
             return res.status(200).json({
-                message: 'You left the place. Visit cancelled.',
+
+                message:
+                    'You left the place. Visit cancelled.',
 
                 insidePlace: false,
 
-                distanceMeters: Math.round(distance),
+                distanceMeters:
+                    Math.round(distance),
 
                 durationMinutes:
                     visit.durationMinutes,
@@ -275,45 +373,60 @@ exports.updateVisitLocation = async (req, res, next) => {
             });
         }
 
+
         // ==========================================
         // USER IS STILL INSIDE
         // ==========================================
 
-        visit.distanceMeters = Math.round(distance);
-
-        // If 30 minutes have passed while user is still
-        // inside the allowed radius, he becomes eligible.
-        const eligibleForReview =
-            durationMinutes >= REQUIRED_DURATION;
+        visit.distanceMeters =
+            Math.round(distance);
 
         await visit.save();
 
+
+        // ==========================================
+        // CHECK 30 MINUTES
+        // ==========================================
+
+        const eligibleForReview =
+            durationMinutes >= REQUIRED_DURATION;
+
+
         res.status(200).json({
-            message: 'Location updated successfully.',
+
+            message:
+                'Location updated successfully.',
 
             insidePlace: true,
 
-            distanceMeters: Math.round(distance),
+            distanceMeters:
+                Math.round(distance),
 
             durationMinutes:
-                Number(durationMinutes.toFixed(2)),
-
-            remainingMinutes: Math.max(
-                0,
                 Number(
-                    (
-                        REQUIRED_DURATION -
-                        durationMinutes
-                    ).toFixed(2)
-                )
-            ),
+                    durationMinutes.toFixed(2)
+                ),
+
+            remainingMinutes:
+                Math.max(
+                    0,
+                    Number(
+                        (
+                            REQUIRED_DURATION -
+                            durationMinutes
+                        ).toFixed(2)
+                    )
+                ),
 
             eligibleForReview,
 
-            visitId: visit._id
+            visitId:
+                visit._id
         });
 
+
     } catch (err) {
+
         if (!err.statusCode) {
             err.statusCode = 500;
         }
@@ -329,11 +442,17 @@ exports.updateVisitLocation = async (req, res, next) => {
 
 exports.checkOut = async (req, res, next) => {
     try {
+
         const {
             placeId,
             latitude,
             longitude
         } = req.body;
+
+
+        // ==========================================
+        // VALIDATE INPUT
+        // ==========================================
 
         if (
             !placeId ||
@@ -348,6 +467,11 @@ exports.checkOut = async (req, res, next) => {
             throw error;
         }
 
+
+        // ==========================================
+        // VALIDATE GPS
+        // ==========================================
+
         const userLatitude = Number(latitude);
         const userLongitude = Number(longitude);
 
@@ -359,12 +483,19 @@ exports.checkOut = async (req, res, next) => {
             userLongitude < -180 ||
             userLongitude > 180
         ) {
-            const error = new Error('Invalid latitude or longitude.');
+            const error = new Error(
+                'Invalid latitude or longitude.'
+            );
+
             error.statusCode = 422;
             throw error;
         }
 
-        // Find active visit
+
+        // ==========================================
+        // FIND ACTIVE VISIT
+        // ==========================================
+
         const visit = await Visit.findOne({
             user: req.userId,
             place: placeId,
@@ -380,7 +511,11 @@ exports.checkOut = async (req, res, next) => {
             throw error;
         }
 
-        // Find place
+
+        // ==========================================
+        // FIND PLACE
+        // ==========================================
+
         const place = await Place.findById(placeId);
 
         if (!place) {
@@ -392,12 +527,21 @@ exports.checkOut = async (req, res, next) => {
             throw error;
         }
 
+
+        // ==========================================
+        // PLACE COORDINATES
+        // ==========================================
+
         const [
             placeLongitude,
             placeLatitude
         ] = place.location.coordinates;
 
-        // Calculate final distance
+
+        // ==========================================
+        // FINAL DISTANCE
+        // ==========================================
+
         const distance = calculateDistance(
             userLatitude,
             userLongitude,
@@ -405,47 +549,97 @@ exports.checkOut = async (req, res, next) => {
             placeLongitude
         );
 
+
         const exitedAt = new Date();
 
-        const durationMinutes = calculateDuration(
-            visit.enteredAt,
-            exitedAt
-        );
 
         // ==========================================
-        // USER CHECKS OUT
+        // FINAL DURATION
         // ==========================================
+
+        const durationMinutes =
+            calculateDuration(
+                visit.enteredAt,
+                exitedAt
+            );
+
 
         visit.exitedAt = exitedAt;
 
-        visit.durationMinutes = Number(
-            durationMinutes.toFixed(2)
-        );
+        visit.durationMinutes =
+            Number(
+                durationMinutes.toFixed(2)
+            );
 
-        visit.distanceMeters = Math.round(distance);
+        visit.distanceMeters =
+            Math.round(distance);
 
-        // If user stayed 30 minutes and was never
-        // cancelled for leaving the radius,
-        // the visit becomes completed.
-        visit.status = 'completed';
+
+        // ==========================================
+        // CHECK VISIT ELIGIBILITY
+        // ==========================================
+
+        const completedSuccessfully =
+            durationMinutes >= REQUIRED_DURATION &&
+            distance <= MAX_DISTANCE;
+
+
+        // ==========================================
+        // COMPLETED VISIT
+        // ==========================================
+
+        if (completedSuccessfully) {
+
+            visit.status = 'completed';
+
+            await visit.save();
+
+
+            return res.status(200).json({
+
+                message:
+                    'Visit completed successfully.',
+
+                visit,
+
+                durationMinutes:
+                    visit.durationMinutes,
+
+                eligibleForReview: true
+            });
+        }
+
+
+        // ==========================================
+        // UNSUCCESSFUL VISIT
+        // ==========================================
+
+        visit.status = 'cancelled';
 
         await visit.save();
 
-        const eligibleForReview =
-            durationMinutes >= REQUIRED_DURATION;
 
-        res.status(200).json({
-            message: 'Visit completed successfully.',
+        return res.status(200).json({
+
+            message:
+                durationMinutes < REQUIRED_DURATION
+                    ? 'Visit cancelled because you did not stay for 30 minutes.'
+                    : 'Visit cancelled because you are outside the allowed distance.',
 
             visit,
 
             durationMinutes:
                 visit.durationMinutes,
 
-            eligibleForReview
+            distanceMeters:
+                visit.distanceMeters,
+
+            eligibleForReview: false
         });
 
+
     } catch (err) {
+
         if (!err.statusCode) {
             err.statusCode = 500;
         }
@@ -473,9 +667,12 @@ exports.getMyVisits = async (req, res, next) => {
                 enteredAt: -1
             });
 
+
         res.status(200).json(visits);
 
+
     } catch (err) {
+
         if (!err.statusCode) {
             err.statusCode = 500;
         }
@@ -489,12 +686,17 @@ exports.getMyVisits = async (req, res, next) => {
 // HELPER - CALCULATE DURATION
 // ==========================================
 
-function calculateDuration(startDate, endDate) {
+function calculateDuration(
+    startDate,
+    endDate
+) {
+
     const milliseconds =
         endDate.getTime() -
         startDate.getTime();
 
-    return milliseconds / (1000 * 60);
+    return milliseconds /
+        (1000 * 60);
 }
 
 
@@ -508,18 +710,27 @@ function calculateDistance(
     latitude2,
     longitude2
 ) {
+
     const earthRadius = 6371000;
 
-    const lat1 = toRadians(latitude1);
-    const lat2 = toRadians(latitude2);
 
-    const deltaLat = toRadians(
-        latitude2 - latitude1
-    );
+    const lat1 =
+        toRadians(latitude1);
 
-    const deltaLon = toRadians(
-        longitude2 - longitude1
-    );
+    const lat2 =
+        toRadians(latitude2);
+
+
+    const deltaLat =
+        toRadians(
+            latitude2 - latitude1
+        );
+
+    const deltaLon =
+        toRadians(
+            longitude2 - longitude1
+        );
+
 
     const a =
         Math.sin(deltaLat / 2) *
@@ -531,6 +742,7 @@ function calculateDistance(
         Math.sin(deltaLon / 2) *
         Math.sin(deltaLon / 2);
 
+
     const c =
         2 *
         Math.atan2(
@@ -538,10 +750,13 @@ function calculateDistance(
             Math.sqrt(1 - a)
         );
 
+
     return earthRadius * c;
 }
 
 
 function toRadians(degrees) {
-    return degrees * Math.PI / 180;
+    return degrees *
+        Math.PI /
+        180;
 }

@@ -3,7 +3,7 @@ const Review = require('../models/Review');
 const Place = require('../models/Place');
 const Notification = require('../models/Notification');
 
-const { sendPushNotification } = require('../Services/notificationService');
+const { sendPushNotification } = require('../services/notificationService');
 
 // ==========================================
 // OWNER

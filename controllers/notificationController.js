@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const Notification = require('../models/Notification');
 const User = require('../models/User');
-const { sendPushNotification } = require('../Services/notificationService');
+const { sendPushNotification } = require('../services/notificationService');
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
