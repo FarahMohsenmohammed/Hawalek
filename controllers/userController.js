@@ -72,8 +72,8 @@ exports.updateFcmToken = async (req, res, next) => {
     try {
         const { fcmToken } = req.body;
 
-        if (!fcmToken) {
-            const error = new Error('FCM token is required');
+        if (!fcmToken || typeof fcmToken !== 'string') {
+            const error = new Error('A valid FCM token string is required');
             error.statusCode = 422;
             throw error;
         }

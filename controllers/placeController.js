@@ -17,6 +17,16 @@ const isValidObjectId = (id) =>
 
 
 // ==========================================
+// NEARBY RADIUS (in meters)
+// ==========================================
+// Used both for the explorer-facing "nearby places" search
+// and for notifying nearby explorers when a place is approved.
+// Change this single value to adjust the radius everywhere.
+
+const NEARBY_RADIUS_METERS = 3000;
+
+
+// ==========================================
 // APPROVAL-SENSITIVE FIELDS
 // ==========================================
 
@@ -1396,9 +1406,6 @@ exports.getNearbyPlaces = async (
         ] = user.location.coordinates;
 
 
-        const MAX_DISTANCE = 5000;
-
-
         const places =
             await Place.find({
 
@@ -1427,7 +1434,7 @@ exports.getNearbyPlaces = async (
                         },
 
                         $maxDistance:
-                            MAX_DISTANCE
+                            NEARBY_RADIUS_METERS
                     }
                 }
 
@@ -1660,7 +1667,7 @@ exports.approvePlace = async (
                                     .coordinates
                         },
 
-                        $maxDistance: 5000
+                        $maxDistance: NEARBY_RADIUS_METERS
                     }
                 }
             });

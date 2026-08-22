@@ -5,8 +5,9 @@ const mongoose = require('mongoose');
 require('dotenv').config();
 require('./config/firebase');
 const app = express();
-const startSubscriptionJob = require('./jobs/subscriptionjob')
-
+const {
+    startSubscriptionJob
+} = require('./jobs/subscriptionjob');
 // CORS — يسمح للـ frontend يكلم الـ API
 app.use((req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -39,6 +40,7 @@ app.use('/user-interests', require('./routes/userInterestRoutes'));
 app.use('/admin-alerts', require('./routes/adminReportAlertRoutes'));
 app.use('/users', require('./routes/userRoutes'));
 app.use('/visits', require('./routes/visitRoutes'));
+
 
 
 // Error handling middleware — لازم يكون آخر حاجة قبل الاتصال بالداتا بيز

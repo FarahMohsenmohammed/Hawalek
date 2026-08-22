@@ -2,7 +2,7 @@ const ReviewReply = require('../models/ReviewReply');
 const Review = require('../models/Review');
 const Place = require('../models/Place');
 const Notification = require('../models/Notification');
-
+const User = require('../models/User');
 const { sendPushNotification } = require('../services/notificationService');
 
 // ==========================================
