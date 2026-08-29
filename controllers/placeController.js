@@ -19,9 +19,9 @@ const isValidObjectId = (id) =>
 // ==========================================
 // NEARBY RADIUS (in meters)
 // ==========================================
-// Used both for the explorer-facing "nearby places" search
-// and for notifying nearby explorers when a place is approved.
-// Change this single value to adjust the radius everywhere.
+// Used for explorer-facing nearby places
+// and notifying nearby explorers when a place
+// is approved.
 
 const NEARBY_RADIUS_METERS = 3000;
 
@@ -61,6 +61,55 @@ const extractCloudinaryPublicId = (imageUrl) => {
         .slice(1)
         .join('/')
         .replace(/\.[^/.]+$/, '');
+};
+
+
+// ==========================================
+// CALCULATE DISTANCE BETWEEN TWO POINTS
+// ==========================================
+// Returns distance in meters.
+//
+// coordinates format:
+// [longitude, latitude]
+
+const calculateDistanceInMeters = (
+    longitude1,
+    latitude1,
+    longitude2,
+    latitude2
+) => {
+
+    const EARTH_RADIUS_METERS = 6371000;
+
+    const toRadians = (degrees) =>
+        degrees * Math.PI / 180;
+
+    const lat1 = toRadians(latitude1);
+    const lat2 = toRadians(latitude2);
+
+    const deltaLat =
+        toRadians(latitude2 - latitude1);
+
+    const deltaLon =
+        toRadians(longitude2 - longitude1);
+
+    const a =
+        Math.sin(deltaLat / 2) *
+        Math.sin(deltaLat / 2) +
+
+        Math.cos(lat1) *
+        Math.cos(lat2) *
+        Math.sin(deltaLon / 2) *
+        Math.sin(deltaLon / 2);
+
+    const c =
+        2 *
+        Math.atan2(
+            Math.sqrt(a),
+            Math.sqrt(1 - a)
+        );
+
+    return EARTH_RADIUS_METERS * c;
 };
 
 
@@ -195,12 +244,8 @@ exports.createPlace = async (req, res, next) => {
         // CREATE PLACE
         // ==========================================
         //
-        // IMPORTANT:
         // Owner does NOT provide subscriptionDuration.
-        //
-        // Admin will set the subscription duration
-        // when approving the place.
-        //
+        // Admin sets it when approving the place.
 
         const place = await Place.create({
 
@@ -225,10 +270,8 @@ exports.createPlace = async (req, res, next) => {
 
             isOpen24h,
 
-            // Subscription is not active yet.
             subscriptionStatus: 'pending',
 
-            // Admin must approve first.
             approvalStatus: 'pending'
         });
 
@@ -989,9 +1032,6 @@ exports.getOwnerDashboard = async (
 
         const now = new Date();
 
-        // Temporary warning window.
-        // This does NOT control the subscription duration.
-        // Admin still decides duration for every place.
         const WARNING_DAYS = 3;
 
 
@@ -1367,6 +1407,16 @@ exports.getPlaceById = async (
 // ==========================================
 // EXPLORER - NEARBY PLACES
 // ==========================================
+// Nearby = places within 3 KM.
+//
+// IMPORTANT:
+// This does NOT mean the user visited the place.
+//
+// It only means the place is geographically
+// close to the user's current location.
+//
+// coordinates format:
+// [longitude, latitude]
 
 exports.getNearbyPlaces = async (
     req,
@@ -1376,16 +1426,39 @@ exports.getNearbyPlaces = async (
 
     try {
 
+        // ==========================================
+        // GET CURRENT USER
+        // ==========================================
+
         const user =
             await User.findById(
                 req.userId
             );
 
 
+        if (!user) {
+
+            const error =
+                new Error(
+                    'User not found'
+                );
+
+            error.statusCode = 404;
+
+            throw error;
+        }
+
+
+        // ==========================================
+        // VALIDATE USER LOCATION
+        // ==========================================
+
         if (
-            !user ||
             !user.location ||
-            !user.location.coordinates ||
+            user.location.type !== 'Point' ||
+            !Array.isArray(
+                user.location.coordinates
+            ) ||
             user.location.coordinates.length !== 2
         ) {
 
@@ -1405,6 +1478,34 @@ exports.getNearbyPlaces = async (
             latitude
         ] = user.location.coordinates;
 
+
+        // ==========================================
+        // VALIDATE COORDINATES
+        // ==========================================
+
+        if (
+            typeof longitude !== 'number' ||
+            typeof latitude !== 'number' ||
+            longitude < -180 ||
+            longitude > 180 ||
+            latitude < -90 ||
+            latitude > 90
+        ) {
+
+            const error =
+                new Error(
+                    'Your location coordinates are invalid'
+                );
+
+            error.statusCode = 400;
+
+            throw error;
+        }
+
+
+        // ==========================================
+        // FIND PLACES WITHIN 3 KM
+        // ==========================================
 
         const places =
             await Place.find({
@@ -1456,12 +1557,102 @@ exports.getNearbyPlaces = async (
                 );
 
 
+        // ==========================================
+        // ADD DISTANCE TO EACH PLACE
+        // ==========================================
+
+        const placesWithDistance =
+            places.map(place => {
+
+                const placeCoordinates =
+                    place.location &&
+                    place.location.coordinates;
+
+
+                if (
+                    !Array.isArray(
+                        placeCoordinates
+                    ) ||
+                    placeCoordinates.length !== 2
+                ) {
+
+                    return {
+
+                        ...place.toObject(),
+
+                        distanceMeters: null,
+
+                        distanceKm: null
+                    };
+                }
+
+
+                const [
+                    placeLongitude,
+                    placeLatitude
+                ] = placeCoordinates;
+
+
+                const distanceMeters =
+                    calculateDistanceInMeters(
+
+                        longitude,
+
+                        latitude,
+
+                        placeLongitude,
+
+                        placeLatitude
+                    );
+
+
+                return {
+
+                    ...place.toObject(),
+
+                    distanceMeters:
+                        Math.round(
+                            distanceMeters
+                        ),
+
+                    distanceKm:
+                        Number(
+                            (
+                                distanceMeters /
+                                1000
+                            ).toFixed(2)
+                        )
+                };
+            });
+
+
+        // ==========================================
+        // RESPONSE
+        // ==========================================
+
         res.status(200).json({
 
             message:
                 'Nearby places retrieved successfully',
 
-            places
+            radiusMeters:
+                NEARBY_RADIUS_METERS,
+
+            radiusKm:
+                NEARBY_RADIUS_METERS / 1000,
+
+            userLocation: {
+
+                type: 'Point',
+
+                coordinates: [
+                    longitude,
+                    latitude
+                ]
+            },
+
+            places:
+                placesWithDistance
         });
 
     } catch (err) {
@@ -1531,12 +1722,11 @@ exports.getAllPlacesForAdmin = async (
 //     "subscriptionDuration": 30
 // }
 //
-// This means:
+// Result:
 // - approvalStatus = approved
 // - subscriptionStatus = active
 // - subscriptionStartDate = now
-// - subscriptionExpiresAt = start + 30 days
-//
+// - subscriptionExpiresAt = start + duration
 
 exports.approvePlace = async (
     req,
@@ -1613,17 +1803,41 @@ exports.approvePlace = async (
 
 
         // ==========================================
-        // ACTIVATE SUBSCRIPTION
+        // VALIDATE PLACE LOCATION
         // ==========================================
+
+        if (
+            !place.location ||
+            place.location.type !== 'Point' ||
+            !Array.isArray(
+                place.location.coordinates
+            ) ||
+            place.location.coordinates.length !== 2
+        ) {
+
+            const error =
+                new Error(
+                    'Place location is required before approval'
+                );
+
+            error.statusCode = 422;
+
+            throw error;
+        }
+
 
         const now = new Date();
 
+
+        // ==========================================
+        // APPROVE PLACE
+        // ==========================================
 
         place.approvalStatus =
             'approved';
 
 
-        // Admin decides the duration.
+        // Admin decides duration.
         place.subscriptionDuration =
             duration;
 
@@ -1638,8 +1852,8 @@ exports.approvePlace = async (
             'active';
 
 
-        // The Place model pre-save hook
-        // calculates subscriptionExpiresAt.
+        // Place model pre-save hook calculates
+        // subscriptionExpiresAt.
         await place.save();
 
 
@@ -1667,7 +1881,8 @@ exports.approvePlace = async (
                                     .coordinates
                         },
 
-                        $maxDistance: NEARBY_RADIUS_METERS
+                        $maxDistance:
+                            NEARBY_RADIUS_METERS
                     }
                 }
             });
