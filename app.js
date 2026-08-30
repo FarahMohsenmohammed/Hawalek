@@ -5,6 +5,8 @@ const mongoose = require('mongoose');
 require('dotenv').config();
 require('./config/firebase');
 const app = express();
+const swaggerUi = require('swagger-ui-express');
+const swaggerSpec = require('./config/swagger');
 const {
     startSubscriptionJob
 } = require('./jobs/subscriptionjob');
@@ -40,7 +42,7 @@ app.use('/user-interests', require('./routes/userInterestRoutes'));
 app.use('/admin-alerts', require('./routes/adminReportAlertRoutes'));
 app.use('/users', require('./routes/userRoutes'));
 app.use('/visits', require('./routes/visitRoutes'));
-
+app.use('/hawalek', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 
 // Error handling middleware — لازم يكون آخر حاجة قبل الاتصال بالداتا بيز

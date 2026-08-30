@@ -29,7 +29,9 @@
     "multer": "^2.2.0",
     "multer-storage-cloudinary": "^2.2.1",
     "node-cron": "^4.2.1",
-    "nodemailer": "^9.0.5"
+    "nodemailer": "^9.0.5",
+    "swagger-jsdoc": "^6.2.8",
+    "swagger-ui-express": "^5.0.1"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"

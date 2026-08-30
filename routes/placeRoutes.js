@@ -1,5 +1,4 @@
 const express = require('express');
-
 const router = express.Router();
 
 const isAuth = require('../middleware/isAuth');
@@ -22,130 +21,369 @@ const {
     deleteMyPlace
 } = require('../controllers/placeController');
 
+/**
+ * @swagger
+ * tags:
+ *   name: Places
+ *   description: Places - public browsing, owner management, and admin approval
+ */
 
 // ==========================================
 // EXPLORER / PUBLIC
 // ==========================================
 
-// Get all approved places
-router.get(
-    '/',
-    getPlaces
-);
+/**
+ * @swagger
+ * /places:
+ *   get:
+ *     summary: Get all approved and active places (public)
+ *     tags: [Places]
+ *     parameters:
+ *       - in: query
+ *         name: search
+ *         schema:
+ *           type: string
+ *         description: Filter by place name
+ *       - in: query
+ *         name: category
+ *         schema:
+ *           type: string
+ *         description: Filter by category ID
+ *       - in: query
+ *         name: district
+ *         schema:
+ *           type: string
+ *         description: Filter by district ID
+ *     responses:
+ *       200:
+ *         description: List of approved, active places
+ */
+router.get('/', getPlaces);
 
-
-// Get nearby places
-router.get(
-    '/nearby',
-    isAuth,
-    authorize('explorer'),
-    getNearbyPlaces
-);
-
+/**
+ * @swagger
+ * /places/nearby:
+ *   get:
+ *     summary: Get places within 3 km of my current location (Explorer only)
+ *     tags: [Places]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Nearby places with distanceMeters/distanceKm for each
+ *       400:
+ *         description: Your location is not available
+ *       403:
+ *         description: Access denied - explorer only
+ */
+router.get('/nearby', isAuth, authorize('explorer'), getNearbyPlaces);
 
 // ==========================================
 // OWNER
 // ==========================================
 
-// Create place
-router.post(
-    '/owner',
-    isAuth,
-    authorize('owner'),
-    createPlace
-);
+/**
+ * @swagger
+ * /places/owner:
+ *   post:
+ *     summary: Create a new place (Owner only)
+ *     tags: [Places]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [category, district, placeName, businessPhones, address, location]
+ *             properties:
+ *               category:
+ *                 type: string
+ *                 example: 6a79b3957b79679ff7e0beec
+ *               district:
+ *                 type: string
+ *                 example: 6a79b3df7b79679ff7e0beee
+ *               placeName:
+ *                 type: string
+ *                 example: Cafe Beni
+ *               businessPhones:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                 example: ["0822012345"]
+ *               address:
+ *                 type: string
+ *                 example: 15 El Gomhoria St
+ *               description:
+ *                 type: string
+ *                 example: Cozy cafe with fresh coffee
+ *               location:
+ *                 type: object
+ *                 properties:
+ *                   type:
+ *                     type: string
+ *                     example: Point
+ *                   coordinates:
+ *                     type: array
+ *                     items:
+ *                       type: number
+ *                     example: [31.0994, 29.0661]
+ *               openingTime:
+ *                 type: string
+ *                 example: "09:00"
+ *               closingTime:
+ *                 type: string
+ *                 example: "23:00"
+ *               isOpen24h:
+ *                 type: boolean
+ *                 example: false
+ *     responses:
+ *       201:
+ *         description: Place created successfully, pending admin approval
+ *       403:
+ *         description: Access denied - owner only
+ */
+router.post('/owner', isAuth, authorize('owner'), createPlace);
 
+/**
+ * @swagger
+ * /places/owner/my-places:
+ *   get:
+ *     summary: Get all of my places (Owner only)
+ *     tags: [Places]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: List of my places
+ *       403:
+ *         description: Access denied - owner only
+ */
+router.get('/owner/my-places', isAuth, authorize('owner'), getMyPlaces);
 
-// Get my places
-router.get(
-    '/owner/my-places',
-    isAuth,
-    authorize('owner'),
-    getMyPlaces
-);
+/**
+ * @swagger
+ * /places/owner/dashboard:
+ *   get:
+ *     summary: Get owner dashboard - totals, review stats, subscription alerts (Owner only)
+ *     tags: [Places]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Dashboard summary across all of my places
+ *       403:
+ *         description: Access denied - owner only
+ */
+router.get('/owner/dashboard', isAuth, authorize('owner'), getOwnerDashboard);
 
-router.get(
-    '/owner/dashboard',
-    isAuth,
-    authorize('owner'),
-    getOwnerDashboard
-);
-// Get one of my places (place data only)
-router.get(
-    '/owner/my-places/:id',
-    isAuth,
-    authorize('owner'),
-    getMyPlaceById
-);
+/**
+ * @swagger
+ * /places/owner/my-places/{id}:
+ *   get:
+ *     summary: Get one of my places by ID - basic data (Owner only)
+ *     tags: [Places]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Place data
+ *       404:
+ *         description: Place not found
+ */
+router.get('/owner/my-places/:id', isAuth, authorize('owner'), getMyPlaceById);
 
+/**
+ * @swagger
+ * /places/owner/my-places/{id}/full:
+ *   get:
+ *     summary: Get one of my places with menu images, place images, and review stats (Owner only)
+ *     tags: [Places]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Full place details bundle
+ *       404:
+ *         description: Place not found
+ */
+router.get('/owner/my-places/:id/full', isAuth, authorize('owner'), getMyPlaceFullDetails);
 
-// Get one of my places with everything: menu images, place images,
-// and review stats, all in one response.
-router.get(
-    '/owner/my-places/:id/full',
-    isAuth,
-    authorize('owner'),
-    getMyPlaceFullDetails
-);
+/**
+ * @swagger
+ * /places/owner/{id}:
+ *   patch:
+ *     summary: Update one of my places (Owner only). Changing approval-sensitive fields resets approvalStatus to pending.
+ *     tags: [Places]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: false
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               placeName:
+ *                 type: string
+ *               address:
+ *                 type: string
+ *               description:
+ *                 type: string
+ *               openingTime:
+ *                 type: string
+ *               closingTime:
+ *                 type: string
+ *               isOpen24h:
+ *                 type: boolean
+ *     responses:
+ *       200:
+ *         description: Place updated successfully
+ *       404:
+ *         description: Place not found
+ */
+router.patch('/owner/:id', isAuth, authorize('owner'), updatePlace);
 
-
-// Update my place
-router.patch(
-    '/owner/:id',
-    isAuth,
-    authorize('owner'),
-    updatePlace
-);
-
-
-// Delete my place
-router.delete(
-    '/owner/:id',
-    isAuth,
-    authorize('owner'),
-    deleteMyPlace
-);
-
+/**
+ * @swagger
+ * /places/owner/{id}:
+ *   delete:
+ *     summary: Delete one of my places (Owner only)
+ *     tags: [Places]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Place deleted successfully
+ *       404:
+ *         description: Place not found or you are not the owner
+ */
+router.delete('/owner/:id', isAuth, authorize('owner'), deleteMyPlace);
 
 // ==========================================
 // ADMIN
 // ==========================================
 
-// Get all places
-router.get(
-    '/admin/all',
-    isAuth,
-    authorize('admin'),
-    getAllPlacesForAdmin
-);
+/**
+ * @swagger
+ * /places/admin/all:
+ *   get:
+ *     summary: Get all places regardless of status (Admin only)
+ *     tags: [Places]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: List of all places
+ *       403:
+ *         description: Access denied - admin only
+ */
+router.get('/admin/all', isAuth, authorize('admin'), getAllPlacesForAdmin);
 
+/**
+ * @swagger
+ * /places/admin/{id}/approve:
+ *   patch:
+ *     summary: Approve a place and activate its subscription (Admin only)
+ *     tags: [Places]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [subscriptionDuration]
+ *             properties:
+ *               subscriptionDuration:
+ *                 type: integer
+ *                 description: Subscription length in days
+ *                 example: 30
+ *     responses:
+ *       200:
+ *         description: Place approved and subscription activated; nearby explorers notified
+ *       422:
+ *         description: Subscription duration must be a positive number of days, or place location missing
+ *       404:
+ *         description: Place not found
+ */
+router.patch('/admin/:id/approve', isAuth, authorize('admin'), approvePlace);
 
-// Approve place
-router.patch(
-    '/admin/:id/approve',
-    isAuth,
-    authorize('admin'),
-    approvePlace
-);
+/**
+ * @swagger
+ * /places/admin/{id}/reject:
+ *   patch:
+ *     summary: Reject a place (Admin only)
+ *     tags: [Places]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Place rejected successfully
+ *       404:
+ *         description: Place not found
+ */
+router.patch('/admin/:id/reject', isAuth, authorize('admin'), rejectPlace);
 
-
-// Reject place
-router.patch(
-    '/admin/:id/reject',
-    isAuth,
-    authorize('admin'),
-    rejectPlace
-);
-
-
-// Admin deletes any place
-router.delete(
-    '/admin/:id',
-    isAuth,
-    authorize('admin'),
-    deletePlace
-);
-
+/**
+ * @swagger
+ * /places/admin/{id}:
+ *   delete:
+ *     summary: Delete any place (Admin only)
+ *     tags: [Places]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Place deleted successfully
+ *       404:
+ *         description: Place not found
+ */
+router.delete('/admin/:id', isAuth, authorize('admin'), deletePlace);
 
 // ==========================================
 // PUBLIC - PLACE BY ID
@@ -154,10 +392,24 @@ router.delete(
 // otherwise swallow routes like '/nearby' or '/owner/...' if moved above
 // them.
 
-router.get(
-    '/:id',
-    getPlaceById
-);
-
+/**
+ * @swagger
+ * /places/{id}:
+ *   get:
+ *     summary: Get one approved, active place by ID (public)
+ *     tags: [Places]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Place details
+ *       404:
+ *         description: Place not found
+ */
+router.get('/:id', getPlaceById);
 
 module.exports = router;
