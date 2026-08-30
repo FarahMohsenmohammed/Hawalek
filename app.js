@@ -24,7 +24,7 @@ app.use((req, res, next) => {
 app.use(express.json());
 
 app.get('/', (req, res) => {
-    res.json({ message: 'Hawalek API is running' });
+    res.json({ message: '7awalek API is running' });
 });
 
 // 👇 الـ Routes بتتحط هنا — بعد الـ middlewares العامة، وقبل الـ error handler
@@ -42,7 +42,7 @@ app.use('/user-interests', require('./routes/userInterestRoutes'));
 app.use('/admin-alerts', require('./routes/adminReportAlertRoutes'));
 app.use('/users', require('./routes/userRoutes'));
 app.use('/visits', require('./routes/visitRoutes'));
-app.use('/hawalek', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+app.use('/7awalek', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 
 // Error handling middleware — لازم يكون آخر حاجة قبل الاتصال بالداتا بيز

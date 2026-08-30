@@ -24,7 +24,7 @@ const createUpload = (folderName) => {
         cloudinary: cloudinary,
 
         params: {
-            folder: `Hawalek/${folderName}`,
+            folder: `7awalek/${folderName}`,
 
             allowed_formats: [
                 'jpg',
