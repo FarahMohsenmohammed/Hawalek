@@ -40,6 +40,11 @@ const visitSchema = new mongoose.Schema(
             required: true
         },
 
+        requiredDurationMinutes: {
+            type: Number,
+            required: true
+        },
+
         status: {
             type: String,
             enum: ['active', 'completed', 'cancelled'],

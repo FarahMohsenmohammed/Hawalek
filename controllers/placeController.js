@@ -23,7 +23,7 @@ const isValidObjectId = (id) =>
 // and notifying nearby explorers when a place
 // is approved.
 
-const NEARBY_RADIUS_METERS = 3000;
+const NEARBY_RADIUS_METERS = 1000;
 
 
 // ==========================================
@@ -1405,9 +1405,9 @@ exports.getPlaceById = async (
 
 
 // ==========================================
-// EXPLORER - NEARBY PLACES
+// EXPLORER - Suggested PLACES
 // ==========================================
-// Nearby = places within 3 KM.
+// suggested = places within 1 KM.
 //
 // IMPORTANT:
 // This does NOT mean the user visited the place.
@@ -1418,7 +1418,7 @@ exports.getPlaceById = async (
 // coordinates format:
 // [longitude, latitude]
 
-exports.getNearbyPlaces = async (
+exports.getSuggestedPlaces = async (
     req,
     res,
     next
@@ -1633,7 +1633,7 @@ exports.getNearbyPlaces = async (
         res.status(200).json({
 
             message:
-                'Nearby places retrieved successfully',
+                'Suggested places retrieved successfully',
 
             radiusMeters:
                 NEARBY_RADIUS_METERS,

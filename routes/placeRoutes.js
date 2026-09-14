@@ -12,7 +12,7 @@ const {
     updatePlace,
     getOwnerDashboard,
     getPlaces,
-    getNearbyPlaces,
+    getSuggestedPlaces,
     getPlaceById,
     getAllPlacesForAdmin,
     approvePlace,
@@ -76,7 +76,7 @@ router.get('/', getPlaces);
  *       403:
  *         description: Access denied - explorer only
  */
-router.get('/nearby', isAuth, authorize('explorer'), getNearbyPlaces);
+router.get('/suggested', isAuth, authorize('explorer'), getSuggestedPlaces);
 
 // ==========================================
 // OWNER

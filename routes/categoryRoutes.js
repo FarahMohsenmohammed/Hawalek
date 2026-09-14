@@ -4,6 +4,7 @@ const router = express.Router();
 const {
     createCategory,
     getCategories,
+    updateCategory,
     deleteCategory
 } = require('../controllers/categoryController');
 
@@ -51,6 +52,10 @@ router.get('/', getCategories);
  *               icon:
  *                 type: string
  *                 example: coffee-icon
+ *               minVisitDurationMinutes:
+ *                 type: integer
+ *                 description: Minutes an explorer must stay before a visit to a place in this category counts as completed. Defaults to 30.
+ *                 example: 5
  *     responses:
  *       201:
  *         description: Category created successfully
@@ -58,6 +63,41 @@ router.get('/', getCategories);
  *         description: Access denied - admin only
  */
 router.post('/', isAuth, authorize('admin'), createCategory);
+
+/**
+ * @swagger
+ * /categories/{id}:
+ *   patch:
+ *     summary: Update a category's name or minVisitDurationMinutes (Admin only)
+ *     tags: [Categories]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Category ID
+ *     requestBody:
+ *       required: false
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               name:
+ *                 type: string
+ *               minVisitDurationMinutes:
+ *                 type: integer
+ *                 example: 5
+ *     responses:
+ *       200:
+ *         description: Category updated successfully
+ *       404:
+ *         description: Category not found
+ */
+router.patch('/:id', isAuth, authorize('admin'), updateCategory);
 
 /**
  * @swagger

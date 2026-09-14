@@ -2,7 +2,12 @@ const Visit = require('../models/Visit');
 const Place = require('../models/Place');
 
 const MAX_DISTANCE = 30; // meters
-const REQUIRED_DURATION = 30; // minutes
+
+// Used only if a place's category is missing or has no
+// minVisitDurationMinutes set. Normally the required duration comes from
+// Category.minVisitDurationMinutes (e.g. a pharmacy needs far less time
+// than a restaurant) and is snapshotted onto the Visit at check-in.
+const DEFAULT_REQUIRED_DURATION = 30; // minutes
 
 
 // ==========================================
@@ -72,7 +77,7 @@ exports.checkIn = async (req, res, next) => {
             subscriptionExpiresAt: {
                 $gt: new Date()
             }
-        });
+        }).populate('category', 'minVisitDurationMinutes');
 
         if (!place) {
             const error = new Error(
@@ -82,6 +87,18 @@ exports.checkIn = async (req, res, next) => {
             error.statusCode = 404;
             throw error;
         }
+
+
+        // ==========================================
+        // REQUIRED DURATION FOR THIS PLACE'S CATEGORY
+        // ==========================================
+        // e.g. a pharmacy's category can be configured with a much
+        // shorter minVisitDurationMinutes than a restaurant's.
+
+        const requiredDurationMinutes =
+            (place.category && Number.isFinite(place.category.minVisitDurationMinutes))
+                ? place.category.minVisitDurationMinutes
+                : DEFAULT_REQUIRED_DURATION;
 
 
         // ==========================================
@@ -181,6 +198,8 @@ exports.checkIn = async (req, res, next) => {
 
             distanceMeters:
                 Math.round(distance),
+
+            requiredDurationMinutes,
 
             status: 'active'
         });
@@ -385,11 +404,14 @@ exports.updateVisitLocation = async (req, res, next) => {
 
 
         // ==========================================
-        // CHECK 30 MINUTES
+        // CHECK REQUIRED DURATION (per category)
         // ==========================================
 
+        const requiredDurationMinutes =
+            visit.requiredDurationMinutes || DEFAULT_REQUIRED_DURATION;
+
         const eligibleForReview =
-            durationMinutes >= REQUIRED_DURATION;
+            durationMinutes >= requiredDurationMinutes;
 
 
         res.status(200).json({
@@ -407,12 +429,14 @@ exports.updateVisitLocation = async (req, res, next) => {
                     durationMinutes.toFixed(2)
                 ),
 
+            requiredDurationMinutes,
+
             remainingMinutes:
                 Math.max(
                     0,
                     Number(
                         (
-                            REQUIRED_DURATION -
+                            requiredDurationMinutes -
                             durationMinutes
                         ).toFixed(2)
                     )
@@ -576,11 +600,15 @@ exports.checkOut = async (req, res, next) => {
 
 
         // ==========================================
-        // CHECK VISIT ELIGIBILITY
+        // CHECK VISIT ELIGIBILITY (required duration is
+        // per-category, snapshotted on the visit at check-in)
         // ==========================================
 
+        const requiredDurationMinutes =
+            visit.requiredDurationMinutes || DEFAULT_REQUIRED_DURATION;
+
         const completedSuccessfully =
-            durationMinutes >= REQUIRED_DURATION &&
+            durationMinutes >= requiredDurationMinutes &&
             distance <= MAX_DISTANCE;
 
 
@@ -622,14 +650,16 @@ exports.checkOut = async (req, res, next) => {
         return res.status(200).json({
 
             message:
-                durationMinutes < REQUIRED_DURATION
-                    ? 'Visit cancelled because you did not stay for 30 minutes.'
+                durationMinutes < requiredDurationMinutes
+                    ? `Visit cancelled because you did not stay for ${requiredDurationMinutes} minute(s).`
                     : 'Visit cancelled because you are outside the allowed distance.',
 
             visit,
 
             durationMinutes:
                 visit.durationMinutes,
+
+            requiredDurationMinutes,
 
             distanceMeters:
                 visit.distanceMeters,
