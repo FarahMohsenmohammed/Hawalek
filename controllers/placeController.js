@@ -27,6 +27,19 @@ const NEARBY_RADIUS_METERS = 1000;
 
 
 // ==========================================
+// "RECOMMENDED" SORT WEIGHTS (nearby places)
+// ==========================================
+// recommendedScore = DISTANCE_WEIGHT * closeness(0-1) + RATING_WEIGHT * (avgRating/5)
+// Distance still carries more weight since this is a "nearby" endpoint -
+// rating nudges the ranking rather than overriding proximity entirely.
+// A place with zero reviews gets a rating contribution of 0, so it will
+// rank by distance alone until it earns reviews.
+
+const DISTANCE_WEIGHT = 0.6;
+const RATING_WEIGHT = 0.4;
+
+
+// ==========================================
 // APPROVAL-SENSITIVE FIELDS
 // ==========================================
 
@@ -1504,126 +1517,145 @@ exports.getSuggestedPlaces = async (
 
 
         // ==========================================
-        // FIND PLACES WITHIN 3 KM
+        // FIND PLACES WITHIN 1 KM + JOIN RATING STATS
         // ==========================================
+        // $geoNear must be the first pipeline stage. Unlike find() + $near,
+        // an aggregation pipeline lets us $lookup each place's review
+        // stats and $sort by a combined score afterwards.
 
-        const places =
-            await Place.find({
+        const places = await Place.aggregate([
 
-                approvalStatus:
-                    'approved',
-
-                subscriptionStatus:
-                    'active',
-
-                subscriptionExpiresAt: {
-                    $gt: new Date()
-                },
-
-                location: {
-
-                    $near: {
-
-                        $geometry: {
-
-                            type: 'Point',
-
-                            coordinates: [
-                                longitude,
-                                latitude
-                            ]
-                        },
-
-                        $maxDistance:
-                            NEARBY_RADIUS_METERS
+            {
+                $geoNear: {
+                    near: {
+                        type: 'Point',
+                        coordinates: [longitude, latitude]
+                    },
+                    distanceField: 'distanceMeters',
+                    maxDistance: NEARBY_RADIUS_METERS,
+                    spherical: true,
+                    query: {
+                        approvalStatus: 'approved',
+                        subscriptionStatus: 'active',
+                        subscriptionExpiresAt: { $gt: new Date() }
                     }
                 }
+            },
 
-            })
-
-                .populate(
-                    'category',
-                    'name'
-                )
-
-                .populate(
-                    'district',
-                    'name cityName'
-                )
-
-                .populate(
-                    'owner',
-                    'fullName'
-                );
-
-
-        // ==========================================
-        // ADD DISTANCE TO EACH PLACE
-        // ==========================================
-
-        const placesWithDistance =
-            places.map(place => {
-
-                const placeCoordinates =
-                    place.location &&
-                    place.location.coordinates;
-
-
-                if (
-                    !Array.isArray(
-                        placeCoordinates
-                    ) ||
-                    placeCoordinates.length !== 2
-                ) {
-
-                    return {
-
-                        ...place.toObject(),
-
-                        distanceMeters: null,
-
-                        distanceKm: null
-                    };
+            // ---- review stats (average rating + count) ----
+            {
+                $lookup: {
+                    from: 'reviews',
+                    let: { placeId: '$_id' },
+                    pipeline: [
+                        { $match: { $expr: { $eq: ['$place', '$$placeId'] } } },
+                        {
+                            $group: {
+                                _id: null,
+                                averageRating: { $avg: '$rating' },
+                                reviewsCount: { $sum: 1 }
+                            }
+                        }
+                    ],
+                    as: 'reviewStats'
                 }
+            },
+            {
+                $addFields: {
+                    averageRating: {
+                        $ifNull: [{ $arrayElemAt: ['$reviewStats.averageRating', 0] }, 0]
+                    },
+                    reviewsCount: {
+                        $ifNull: [{ $arrayElemAt: ['$reviewStats.reviewsCount', 0] }, 0]
+                    }
+                }
+            },
 
+            // ---- combined "recommended" score ----
+            {
+                $addFields: {
+                    recommendedScore: {
+                        $add: [
+                            {
+                                $multiply: [
+                                    DISTANCE_WEIGHT,
+                                    { $subtract: [1, { $divide: ['$distanceMeters', NEARBY_RADIUS_METERS] }] }
+                                ]
+                            },
+                            {
+                                $multiply: [
+                                    RATING_WEIGHT,
+                                    { $divide: ['$averageRating', 5] }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            },
 
-                const [
-                    placeLongitude,
-                    placeLatitude
-                ] = placeCoordinates;
+            {
+                $sort: { recommendedScore: -1 }
+            },
 
+            // ---- populate category / district / owner (aggregation form) ----
+            {
+                $lookup: {
+                    from: 'categories',
+                    localField: 'category',
+                    foreignField: '_id',
+                    as: 'category'
+                }
+            },
+            { $unwind: { path: '$category', preserveNullAndEmptyArrays: true } },
 
-                const distanceMeters =
-                    calculateDistanceInMeters(
+            {
+                $lookup: {
+                    from: 'districts',
+                    localField: 'district',
+                    foreignField: '_id',
+                    as: 'district'
+                }
+            },
+            { $unwind: { path: '$district', preserveNullAndEmptyArrays: true } },
 
-                        longitude,
+            {
+                $lookup: {
+                    from: 'users',
+                    localField: 'owner',
+                    foreignField: '_id',
+                    as: 'owner'
+                }
+            },
+            { $unwind: { path: '$owner', preserveNullAndEmptyArrays: true } },
 
-                        latitude,
-
-                        placeLongitude,
-
-                        placeLatitude
-                    );
-
-
-                return {
-
-                    ...place.toObject(),
-
-                    distanceMeters:
-                        Math.round(
-                            distanceMeters
-                        ),
-
-                    distanceKm:
-                        Number(
-                            (
-                                distanceMeters /
-                                1000
-                            ).toFixed(2)
-                        )
-                };
-            });
+            {
+                $project: {
+                    placeName: 1,
+                    description: 1,
+                    address: 1,
+                    businessPhones: 1,
+                    openingTime: 1,
+                    closingTime: 1,
+                    isOpen24h: 1,
+                    location: 1,
+                    menuImages: 1,
+                    approvalStatus: 1,
+                    subscriptionStatus: 1,
+                    'category._id': 1,
+                    'category.name': 1,
+                    'district._id': 1,
+                    'district.name': 1,
+                    'district.cityName': 1,
+                    'owner._id': 1,
+                    'owner.fullName': 1,
+                    averageRating: { $round: ['$averageRating', 1] },
+                    reviewsCount: 1,
+                    recommendedScore: { $round: ['$recommendedScore', 4] },
+                    distanceMeters: { $round: ['$distanceMeters', 0] },
+                    distanceKm: { $round: [{ $divide: ['$distanceMeters', 1000] }, 2] }
+                }
+            }
+        ]);
 
 
         // ==========================================
@@ -1651,8 +1683,7 @@ exports.getSuggestedPlaces = async (
                 ]
             },
 
-            places:
-                placesWithDistance
+            places
         });
 
     } catch (err) {

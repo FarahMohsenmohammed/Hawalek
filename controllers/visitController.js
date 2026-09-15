@@ -121,12 +121,13 @@ exports.checkIn = async (req, res, next) => {
 
 
         // ==========================================
-        // USER CANNOT VISIT SAME PLACE MORE THAN ONCE
+        // USER CAN VISIT SAME PLACE MORE THAN ONCE
         // ==========================================
 
         const existingVisit = await Visit.findOne({
             user: req.userId,
-            place: placeId
+            place: placeId,
+            status: { $ne: 'cancelled' }
         });
 
         if (existingVisit) {
