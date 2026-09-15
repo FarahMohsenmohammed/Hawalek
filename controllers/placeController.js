@@ -210,6 +210,7 @@ exports.createPlace = async (req, res, next) => {
             businessPhones,
             address,
             description,
+            socialMedia,
             location,
             openingTime,
             closingTime,
@@ -274,7 +275,7 @@ exports.createPlace = async (req, res, next) => {
             address,
 
             description,
-
+            socialMedia,
             location,
 
             openingTime,
@@ -611,6 +612,7 @@ exports.updatePlace = async (
             businessPhones,
             address,
             description,
+            socialMedia,
             location,
             openingTime,
             closingTime,
@@ -703,6 +705,28 @@ exports.updatePlace = async (
                 description;
         }
 
+        // ==========================================
+        // SOCIAL MEDIA
+        // ==========================================
+
+        if (socialMedia !== undefined) {
+            place.socialMedia = {
+                facebook:
+                    socialMedia.facebook ??
+                    place.socialMedia?.facebook ??
+                    '',
+
+                instagram:
+                    socialMedia.instagram ??
+                    place.socialMedia?.instagram ??
+                    '',
+
+                tiktok:
+                    socialMedia.tiktok ??
+                    place.socialMedia?.tiktok ??
+                    ''
+            };
+        }
 
         // ==========================================
         // LOCATION
@@ -1634,6 +1658,7 @@ exports.getSuggestedPlaces = async (
                     description: 1,
                     address: 1,
                     businessPhones: 1,
+                    socialMedia: 1,
                     openingTime: 1,
                     closingTime: 1,
                     isOpen24h: 1,

@@ -37,7 +37,7 @@ app.use('/menu-images', require('./routes/placeMenuImageRoutes'));
 app.use('/place-images', require('./routes/placeImageRoutes'));
 app.use('/reviews', require('./routes/reviewRoutes'));
 app.use('/review-replies', require('./routes/reviewReplyRoutes'));
-app.use('/saved-places', require('./routes/savedPlaceRoutes'));
+app.use('/favorite-places', require('./routes/favoritePlaceRoutes'));
 app.use('/user-interests', require('./routes/userInterestRoutes'));
 app.use('/admin-alerts', require('./routes/adminReportAlertRoutes'));
 app.use('/users', require('./routes/userRoutes'));
