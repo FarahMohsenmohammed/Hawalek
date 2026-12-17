@@ -45,7 +45,7 @@ app.use('/users', require('./routes/userRoutes'));
 app.use('/visits', require('./routes/visitRoutes'));
 app.use('/owner-analytics', require('./routes/ownerAnalyticsRoutes'));
 app.use('/place-interactions', require('./routes/placeInteractionRoutes'));
-
+app.use('/features',require('./routes/featureRoutes'))
 app.use('/7awalek', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.get('/api-docs-json', (req, res) => {
     res.setHeader('Content-Disposition', 'attachment; filename="hawalek-swagger.json"');

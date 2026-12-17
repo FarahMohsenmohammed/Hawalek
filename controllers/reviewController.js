@@ -6,7 +6,7 @@ const AdminReportAlert = require('../models/AdminReportAlert');
 
 const {
     sendPushNotification
-} = require('../Services/notificationService');
+} = require('../services/notificationService');
 
 
 // ==========================================
