@@ -28,6 +28,7 @@ app.get('/', (req, res) => {
     res.json({ message: '7awalek API is running' });
 });
 
+// 👇 الـ Routes بتتحط هنا — بعد الـ middlewares العامة، وقبل الـ error handler
 app.use('/auth', require('./routes/auth'));
 app.use('/categories', require('./routes/categoryRoutes'));
 app.use('/districts', require('./routes/districtRoutes'));
@@ -36,11 +37,15 @@ app.use('/notifications', require('./routes/notificationRoutes'));
 app.use('/menu-images', require('./routes/placeMenuImageRoutes'));
 app.use('/place-images', require('./routes/placeImageRoutes'));
 app.use('/reviews', require('./routes/reviewRoutes'));
-app.use('/saved-places', require('./routes/savedPlaceRoutes'));
+app.use('/review-replies', require('./routes/reviewReplyRoutes'));
+app.use('/favorite-places', require('./routes/favoritePlaceRoutes'));
 app.use('/user-interests', require('./routes/userInterestRoutes'));
 app.use('/admin-alerts', require('./routes/adminReportAlertRoutes'));
 app.use('/users', require('./routes/userRoutes'));
 app.use('/visits', require('./routes/visitRoutes'));
+app.use('/owner-analytics', require('./routes/ownerAnalyticsRoutes'));
+app.use('/place-interactions', require('./routes/placeInteractionRoutes'));
+
 app.use('/7awalek', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.get('/api-docs-json', (req, res) => {
     res.setHeader('Content-Disposition', 'attachment; filename="hawalek-swagger.json"');
@@ -48,6 +53,7 @@ app.get('/api-docs-json', (req, res) => {
     res.send(swaggerSpec);
 });
 
+// Error handling middleware — لازم يكون آخر حاجة قبل الاتصال بالداتا بيز
 app.use((error, req, res, next) => {
     console.log(error);
     const status = error.statusCode || 500;
