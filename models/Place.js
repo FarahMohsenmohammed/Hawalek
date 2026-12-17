@@ -194,7 +194,10 @@ const placeSchema = new mongoose.Schema(
                 'flagged'
             ],
             default: 'pending'
-        }
+        },
+        
+        features: 
+        [{ type: mongoose.Schema.Types.ObjectId, ref: 'Feature' }],
     },
 
     {
@@ -237,28 +240,12 @@ placeSchema.index({
 // ==========================================
 // COMMON QUERY INDEXES
 // ==========================================
-placeSchema.index({
-    owner: 1
-});
 
-placeSchema.index({
-    category: 1
-});
-
-placeSchema.index({
-    district: 1
-});
-
-placeSchema.index({
-    approvalStatus: 1
-});
-
-placeSchema.index({
-    subscriptionStatus: 1
-});
-
-placeSchema.index({
-    subscriptionExpiresAt: 1
-});
+placeSchema.index({ owner: 1 });
+placeSchema.index({ category: 1 });
+placeSchema.index({ district: 1 });
+placeSchema.index({ approvalStatus: 1 });
+placeSchema.index({ subscriptionStatus: 1 });
+placeSchema.index({ subscriptionExpiresAt: 1 });
 
 module.exports = mongoose.model('Place', placeSchema);

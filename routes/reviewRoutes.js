@@ -18,7 +18,7 @@ const authorize = require('../middleware/authorize');
  * @swagger
  * tags:
  *   name: Reviews
- *   description: Explorer reviews of places, requires a completed 30-min visit within 30m
+ *   description: Explorer reviews of places
  */
 
 // ==========================================
@@ -65,7 +65,7 @@ router.get('/my', isAuth, getMyReviews);
  * @swagger
  * /reviews:
  *   post:
- *     summary: Create a review (requires a completed visit of 30+ minutes within 30m of the place)
+ *     summary: Create a review 
  *     tags: [Reviews]
  *     security:
  *       - bearerAuth: []
@@ -96,8 +96,6 @@ router.get('/my', isAuth, getMyReviews);
  *     responses:
  *       201:
  *         description: Review created successfully
- *       403:
- *         description: You must complete a qualifying visit before reviewing
  *       409:
  *         description: You have already reviewed this place
  */

@@ -54,6 +54,11 @@ const {
  *         schema:
  *           type: string
  *         description: Filter by district ID
+ *       - in: query
+ *         name: features
+ *         schema:
+ *           type: string
+ *         description: Comma-separated feature IDs. Only places having ALL of them are returned.
  *     responses:
  *       200:
  *         description: List of approved, active places
@@ -138,6 +143,10 @@ router.get('/suggested', isAuth, authorize('explorer'), getSuggestedPlaces);
  *               isOpen24h:
  *                 type: boolean
  *                 example: false
+ *               features:
+ *                 type: array
+ *                 items:
+ *                   type: string
  *     responses:
  *       201:
  *         description: Place created successfully, pending admin approval
@@ -255,6 +264,10 @@ router.get('/owner/my-places/:id/full', isAuth, authorize('owner'), getMyPlaceFu
  *                 type: string
  *               isOpen24h:
  *                 type: boolean
+ *               features:
+ *                 type: array
+ *                 items:
+ *                   type: string
  *     responses:
  *       200:
  *         description: Place updated successfully
