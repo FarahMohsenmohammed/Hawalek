@@ -174,7 +174,10 @@ const placeSchema = new mongoose.Schema(
                 'flagged'
             ],
             default: 'pending'
-        }
+        },
+        
+        features: 
+        [{ type: mongoose.Schema.Types.ObjectId, ref: 'Feature' }],
     },
     {
         timestamps: true
@@ -226,5 +229,6 @@ placeSchema.index({ district: 1 });
 placeSchema.index({ approvalStatus: 1 });
 placeSchema.index({ subscriptionStatus: 1 });
 placeSchema.index({ subscriptionExpiresAt: 1 });
+placeSchema.index({ features: 1 });   // multikey index
 
 module.exports = mongoose.model('Place', placeSchema);

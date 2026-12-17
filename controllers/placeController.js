@@ -6,14 +6,44 @@ const Notification = require('../models/Notification');
 const Review = require('../models/Review');
 const PlaceMenuImage = require('../models/PlaceMenuImage');
 const PlaceImage = require('../models/PlaceImage');
+const Feature = require('../models/Feature');
 const cloudinary = require('cloudinary').v2;
 
 const {
     sendPushNotification
-} = require('../services/notificationService');
+} = require('../Services/notificationService');
 
 const isValidObjectId = (id) =>
     mongoose.Types.ObjectId.isValid(id);
+
+// FEATURE IDS
+
+const parseIdList = (value) => {
+    if (value === undefined || value === '') return [];
+
+    const raw = Array.isArray(value) ? value : String(value).split(',');
+    const ids = [...new Set(raw.map(v => String(v).trim()).filter(Boolean))];
+
+    const bad = ids.find(id => !isValidObjectId(id));
+    if (bad) {
+        const error = new Error(`Invalid feature id: ${bad}`);
+        error.statusCode = 400;
+        throw error;
+    }
+
+    return ids;
+};
+
+const assertFeaturesExist = async (ids) => {
+    if (!ids.length) return;
+
+    const count = await Feature.countDocuments({ _id: { $in: ids } });
+    if (count !== ids.length) {
+        const error = new Error('One or more features do not exist');
+        error.statusCode = 400;
+        throw error;
+    }
+};
 
 
 // ==========================================
@@ -213,7 +243,8 @@ exports.createPlace = async (req, res, next) => {
             location,
             openingTime,
             closingTime,
-            isOpen24h
+            isOpen24h,
+            features
         } = req.body;
 
 
@@ -254,6 +285,13 @@ exports.createPlace = async (req, res, next) => {
 
 
         // ==========================================
+        // VALIDATE FEATURES
+        // ==========================================
+
+        const featureIds = parseIdList(features);
+        await assertFeaturesExist(featureIds);
+
+        // ==========================================
         // CREATE PLACE
         // ==========================================
         //
@@ -282,6 +320,7 @@ exports.createPlace = async (req, res, next) => {
             closingTime,
 
             isOpen24h,
+            features: featureIds,
 
             subscriptionStatus: 'pending',
 
@@ -327,7 +366,8 @@ exports.getMyPlaces = async (req, res, next) => {
             .populate(
                 'district',
                 'name cityName'
-            );
+            )
+            .populate('features', 'name');
 
 
         res.status(200).json(
@@ -377,7 +417,8 @@ exports.getMyPlaceById = async (req, res, next) => {
             .populate(
                 'district',
                 'name cityName'
-            );
+            )
+            .populate('features', 'name');
 
 
         if (!place) {
@@ -442,7 +483,8 @@ exports.getMyPlaceFullDetails = async (
             .populate(
                 'district',
                 'name cityName'
-            );
+            )
+            .populate('features', 'name');
 
 
         if (!place) {
@@ -614,7 +656,8 @@ exports.updatePlace = async (
             location,
             openingTime,
             closingTime,
-            isOpen24h
+            isOpen24h,
+            features
         } = req.body;
 
 
@@ -744,6 +787,17 @@ exports.updatePlace = async (
 
 
         // ==========================================
+        // FEATURES
+        // ==========================================
+        // Not approval-sensitive: editing features keeps the place approved.
+
+        if (features !== undefined) {
+            const featureIds = parseIdList(features);
+            await assertFeaturesExist(featureIds);
+            place.features = featureIds;
+        }
+
+        // ==========================================
         // APPROVAL SENSITIVE CHANGES
         // ==========================================
 
@@ -810,7 +864,8 @@ exports.getOwnerDashboard = async (
             .populate(
                 'district',
                 'name cityName'
-            );
+            )
+            .populate('features', 'name');
 
 
         // ==========================================
@@ -1236,7 +1291,8 @@ exports.getPlaces = async (
         const {
             search,
             category,
-            district
+            district,
+            features
         } = req.query;
 
 
@@ -1295,6 +1351,16 @@ exports.getPlaces = async (
         }
 
 
+        // ==========================================
+        // FEATURES (place must have ALL selected)
+        // ==========================================
+
+        const featureIds = parseIdList(features);
+
+        if (featureIds.length) {
+            filter.features = { $all: featureIds };
+        }
+
         const places =
             await Place.find(filter)
 
@@ -1307,6 +1373,7 @@ exports.getPlaces = async (
                     'district',
                     'name cityName'
                 )
+                .populate('features', 'name')
 
                 .populate(
                     'owner',
@@ -1382,6 +1449,7 @@ exports.getPlaceById = async (
                     'district',
                     'name cityName'
                 )
+                .populate('features', 'name')
 
                 .populate(
                     'owner',
@@ -1629,6 +1697,14 @@ exports.getSuggestedPlaces = async (
             { $unwind: { path: '$owner', preserveNullAndEmptyArrays: true } },
 
             {
+                $lookup: {
+                    from: 'features',
+                    localField: 'features',
+                    foreignField: '_id',
+                    as: 'features'
+                }
+            },
+            {
                 $project: {
                     placeName: 1,
                     description: 1,
@@ -1648,6 +1724,8 @@ exports.getSuggestedPlaces = async (
                     'district.cityName': 1,
                     'owner._id': 1,
                     'owner.fullName': 1,
+                    'features._id': 1,
+                    'features.name': 1,
                     averageRating: { $round: ['$averageRating', 1] },
                     reviewsCount: 1,
                     recommendedScore: { $round: ['$recommendedScore', 4] },
@@ -1725,7 +1803,8 @@ exports.getAllPlacesForAdmin = async (
                 .populate(
                     'district',
                     'name cityName'
-                );
+                )
+                .populate('features', 'name');
 
 
         res.status(200).json(

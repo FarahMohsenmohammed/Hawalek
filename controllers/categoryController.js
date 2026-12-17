@@ -24,34 +24,8 @@ exports.createCategory = async (req, res, next) => {
             error.statusCode = 422;
             throw error;
         }
-
-        // ==========================================
-        // MIN VISIT DURATION (OPTIONAL)
-        // ==========================================
-        // Falls back to the schema default (30) when not provided.
-
+        
         const categoryData = { name };
-
-        if (req.body.minVisitDurationMinutes !== undefined) {
-
-            const minVisitDurationMinutes = Number(
-                req.body.minVisitDurationMinutes
-            );
-
-            if (
-                !Number.isInteger(minVisitDurationMinutes) ||
-                minVisitDurationMinutes < 1
-            ) {
-                const error = new Error(
-                    'minVisitDurationMinutes must be a positive integer.'
-                );
-                error.statusCode = 422;
-                throw error;
-            }
-
-            categoryData.minVisitDurationMinutes = minVisitDurationMinutes;
-        }
-
         const category = await Category.create(categoryData);
 
         res.status(201).json({
@@ -137,25 +111,7 @@ exports.updateCategory = async (req, res, next) => {
             category.name = name;
         }
 
-        if (req.body.minVisitDurationMinutes !== undefined) {
-
-            const minVisitDurationMinutes = Number(
-                req.body.minVisitDurationMinutes
-            );
-
-            if (
-                !Number.isInteger(minVisitDurationMinutes) ||
-                minVisitDurationMinutes < 1
-            ) {
-                const error = new Error(
-                    'minVisitDurationMinutes must be a positive integer.'
-                );
-                error.statusCode = 422;
-                throw error;
-            }
-
-            category.minVisitDurationMinutes = minVisitDurationMinutes;
-        }
+     
 
         await category.save();
 

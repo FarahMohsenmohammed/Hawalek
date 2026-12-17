@@ -52,10 +52,6 @@ router.get('/', getCategories);
  *               icon:
  *                 type: string
  *                 example: coffee-icon
- *               minVisitDurationMinutes:
- *                 type: integer
- *                 description: Minutes an explorer must stay before a visit to a place in this category counts as completed. Defaults to 30.
- *                 example: 5
  *     responses:
  *       201:
  *         description: Category created successfully
@@ -68,7 +64,7 @@ router.post('/', isAuth, authorize('admin'), createCategory);
  * @swagger
  * /categories/{id}:
  *   patch:
- *     summary: Update a category's name or minVisitDurationMinutes (Admin only)
+ *     summary: Update a category's name
  *     tags: [Categories]
  *     security:
  *       - bearerAuth: []
@@ -88,9 +84,6 @@ router.post('/', isAuth, authorize('admin'), createCategory);
  *             properties:
  *               name:
  *                 type: string
- *               minVisitDurationMinutes:
- *                 type: integer
- *                 example: 5
  *     responses:
  *       200:
  *         description: Category updated successfully

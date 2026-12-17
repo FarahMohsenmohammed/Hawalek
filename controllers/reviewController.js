@@ -1,13 +1,12 @@
 const Review = require('../models/Review');
 const Place = require('../models/Place');
-const Visit = require('../models/Visit');
 const Notification = require('../models/Notification');
 const User = require('../models/User');
 const AdminReportAlert = require('../models/AdminReportAlert');
 
 const {
     sendPushNotification
-} = require('../services/notificationService');
+} = require('../Services/notificationService');
 
 
 // ==========================================
@@ -86,40 +85,6 @@ exports.createReview = async (req, res, next) => {
 
 
         // ==========================================
-        // CHECK VISIT
-        // ==========================================
-
-        const visit = await Visit.findOne({
-            user: req.userId,
-            place: place,
-
-            // Visit must be successfully completed
-            status: 'completed',
-
-            // User must stay at least 30 minutes
-            durationMinutes: {
-                $gte: 30
-            },
-
-            // Last verified location must be within 30 meters
-            distanceMeters: {
-                $lte: 30
-            }
-        }).sort({
-            exitedAt: -1
-        });
-
-
-        if (!visit) {
-            const error = new Error(
-                'You must complete a visit of at least 30 minutes within 30 meters of the place before reviewing it.'
-            );
-
-            error.statusCode = 403;
-            throw error;
-        }
-
-
         // ==========================================
         // CREATE REVIEW
         // ==========================================
