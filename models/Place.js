@@ -66,13 +66,33 @@ const placeSchema = new mongoose.Schema(
             type: String,
             default: ''
         },
+        // SocialMedia
+        socialMedia: {
+            facebook: {
+                type: String,
+                trim: true,
+                default: ''
+            },
+
+            instagram: {
+                type: String,
+                trim: true,
+                default: ''
+            },
+
+            tiktok: {
+                type: String,
+                trim: true,
+                default: ''
+            }
+        },
+
 
         menuImages: [menuImageSchema],
 
         // ==========================================
         // LOCATION
         // ==========================================
-
         location: {
             type: {
                 type: String,
@@ -83,6 +103,7 @@ const placeSchema = new mongoose.Schema(
             coordinates: {
                 type: [Number],
                 required: true,
+
                 validate: {
                     validator: (value) => {
                         if (!Array.isArray(value) || value.length !== 2) {
@@ -98,6 +119,7 @@ const placeSchema = new mongoose.Schema(
                             lat <= 90
                         );
                     },
+
                     message:
                         'coordinates must be [lng, lat] with lng in [-180,180] and lat in [-90,90]'
                 }
@@ -107,7 +129,6 @@ const placeSchema = new mongoose.Schema(
         // ==========================================
         // WORKING HOURS
         // ==========================================
-
         openingTime: {
             type: String,
             required: function () {
@@ -164,7 +185,6 @@ const placeSchema = new mongoose.Schema(
         // ==========================================
         // ADMIN APPROVAL
         // ==========================================
-
         approvalStatus: {
             type: String,
             enum: [
@@ -179,6 +199,7 @@ const placeSchema = new mongoose.Schema(
         features: 
         [{ type: mongoose.Schema.Types.ObjectId, ref: 'Feature' }],
     },
+
     {
         timestamps: true
     }
@@ -187,9 +208,7 @@ const placeSchema = new mongoose.Schema(
 // ==========================================
 // SUBSCRIPTION EXPIRATION CALCULATION
 // ==========================================
-
 placeSchema.pre('save', function (next) {
-
     if (
         this.subscriptionStartDate &&
         this.subscriptionDuration &&
@@ -214,7 +233,6 @@ placeSchema.pre('save', function (next) {
 // ==========================================
 // GEO INDEX
 // ==========================================
-
 placeSchema.index({
     location: '2dsphere'
 });
@@ -229,6 +247,5 @@ placeSchema.index({ district: 1 });
 placeSchema.index({ approvalStatus: 1 });
 placeSchema.index({ subscriptionStatus: 1 });
 placeSchema.index({ subscriptionExpiresAt: 1 });
-placeSchema.index({ features: 1 });   // multikey index
 
 module.exports = mongoose.model('Place', placeSchema);

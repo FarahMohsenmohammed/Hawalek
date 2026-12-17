@@ -1,27 +1,28 @@
 const express = require('express');
+
 const router = express.Router();
 
 const {
-    savePlace,
-    getMySavedPlaces,
-    removeSavedPlace
-} = require('../controllers/savedPlaceController');
+    addFavorite,
+    getMyFavorites,
+    removeFavorite
+} = require('../controllers/favoritePlaceController');
 
 const isAuth = require('../middleware/isAuth');
 
 /**
  * @swagger
  * tags:
- *   name: SavedPlaces
- *   description: Explorer's favorite/saved places
+ *   name: FavoritePlaces
+ *   description: Explorer's favorite places
  */
 
 /**
  * @swagger
- * /saved-places/{placeId}:
+ * /favorite-places/{placeId}:
  *   post:
- *     summary: Save a place to my favorites
- *     tags: [SavedPlaces]
+ *     summary: Add a place to my favorites
+ *     tags: [FavoritePlaces]
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -32,34 +33,34 @@ const isAuth = require('../middleware/isAuth');
  *           type: string
  *     responses:
  *       201:
- *         description: Place saved successfully
+ *         description: Place added to favorites successfully
  *       404:
  *         description: Place not found
  *       409:
- *         description: Place already saved
+ *         description: Place already in favorites
  */
-router.post('/:placeId', isAuth, savePlace);
+router.post('/:placeId', isAuth, addFavorite);
 
 /**
  * @swagger
- * /saved-places:
+ * /favorite-places:
  *   get:
- *     summary: Get my saved places
- *     tags: [SavedPlaces]
+ *     summary: Get my favorite places
+ *     tags: [FavoritePlaces]
  *     security:
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: List of my saved places, newest first
+ *         description: List of my favorite places, newest first
  */
-router.get('/', isAuth, getMySavedPlaces);
+router.get('/', isAuth, getMyFavorites);
 
 /**
  * @swagger
- * /saved-places/{placeId}:
+ * /favorite-places/{placeId}:
  *   delete:
  *     summary: Remove a place from my favorites
- *     tags: [SavedPlaces]
+ *     tags: [FavoritePlaces]
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -70,10 +71,10 @@ router.get('/', isAuth, getMySavedPlaces);
  *           type: string
  *     responses:
  *       200:
- *         description: Place removed from saved places
+ *         description: Place removed from favorites successfully
  *       404:
- *         description: Saved place not found
+ *         description: Favorite place not found
  */
-router.delete('/:placeId', isAuth, removeSavedPlace);
+router.delete('/:placeId', isAuth, removeFavorite);
 
 module.exports = router;

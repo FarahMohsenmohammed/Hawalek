@@ -1,11 +1,11 @@
-const SavedPlace = require('../models/SavedPlace');
+const FavoritePlace = require('../models/FavoritePlace');
 const Place = require('../models/Place');
 
 // ==========================================
-// SAVE PLACE
+// ADD PLACE TO FAVORITES
 // ==========================================
 
-exports.savePlace = async (req, res, next) => {
+exports.addFavorite = async (req, res, next) => {
     try {
         const { placeId } = req.params;
 
@@ -18,26 +18,26 @@ exports.savePlace = async (req, res, next) => {
             throw error;
         }
 
-        // Check if already saved
-        const existingSavedPlace = await SavedPlace.findOne({
+        // Check if already in favorites
+        const existingFavorite = await FavoritePlace.findOne({
             user: req.userId,
             place: placeId
         });
 
-        if (existingSavedPlace) {
-            const error = new Error('Place already saved');
+        if (existingFavorite) {
+            const error = new Error('Place already in favorites');
             error.statusCode = 409;
             throw error;
         }
 
-        const savedPlace = await SavedPlace.create({
+        const favoritePlace = await FavoritePlace.create({
             user: req.userId,
             place: placeId
         });
 
         res.status(201).json({
-            message: 'Place saved successfully',
-            savedPlace
+            message: 'Place added to favorites successfully',
+            favoritePlace
         });
 
     } catch (err) {
@@ -51,12 +51,12 @@ exports.savePlace = async (req, res, next) => {
 
 
 // ==========================================
-// GET MY SAVED PLACES
+// GET MY FAVORITES
 // ==========================================
 
-exports.getMySavedPlaces = async (req, res, next) => {
+exports.getMyFavorites = async (req, res, next) => {
     try {
-        const savedPlaces = await SavedPlace.find({
+        const favoritePlaces = await FavoritePlace.find({
             user: req.userId
         })
             .populate({
@@ -78,7 +78,7 @@ exports.getMySavedPlaces = async (req, res, next) => {
             })
             .sort({ createdAt: -1 });
 
-        res.status(200).json(savedPlaces);
+        res.status(200).json(favoritePlaces);
 
     } catch (err) {
         if (!err.statusCode) {
@@ -91,26 +91,26 @@ exports.getMySavedPlaces = async (req, res, next) => {
 
 
 // ==========================================
-// REMOVE SAVED PLACE
+// REMOVE FROM FAVORITES
 // ==========================================
 
-exports.removeSavedPlace = async (req, res, next) => {
+exports.removeFavorite = async (req, res, next) => {
     try {
         const { placeId } = req.params;
 
-        const savedPlace = await SavedPlace.findOneAndDelete({
+        const favoritePlace = await FavoritePlace.findOneAndDelete({
             user: req.userId,
             place: placeId
         });
 
-        if (!savedPlace) {
-            const error = new Error('Saved place not found');
+        if (!favoritePlace) {
+            const error = new Error('Favorite place not found');
             error.statusCode = 404;
             throw error;
         }
 
         res.status(200).json({
-            message: 'Place removed from saved places'
+            message: 'Place removed from favorites successfully'
         });
 
     } catch (err) {
