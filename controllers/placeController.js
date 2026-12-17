@@ -6,6 +6,7 @@ const Notification = require('../models/Notification');
 const Review = require('../models/Review');
 const PlaceMenuImage = require('../models/PlaceMenuImage');
 const PlaceImage = require('../models/PlaceImage');
+const { trackPlaceView } = require('../services/placeInteractionService');
 const cloudinary = require('cloudinary').v2;
 
 const {
@@ -1356,7 +1357,6 @@ exports.getPlaces = async (
 // ==========================================
 // EXPLORER / PUBLIC - GET PLACE BY ID
 // ==========================================
-
 exports.getPlaceById = async (
     req,
     res,
@@ -1425,10 +1425,26 @@ exports.getPlaceById = async (
             throw error;
         }
 
+        // Tracking is best-effort: it must never delay or break the response.
+        // First open of this place by this explorer -> page_view,
+        // every later open -> return_visit (decided inside the service).
+
+        if (req.userId && req.userRole === 'explorer') {
+            trackPlaceView({
+                userId: req.userId,
+                placeId: place._id
+            }).catch((trackingError) => {
+                console.error(
+                    'Place view tracking failed:',
+                    trackingError.message
+                );
+            });
+        }
 
         res.status(200).json(
             place
         );
+
 
     } catch (err) {
 
@@ -1439,6 +1455,7 @@ exports.getPlaceById = async (
         next(err);
     }
 };
+
 
 
 // ==========================================

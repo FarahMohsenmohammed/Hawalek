@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-
+const optionalAuth = require('../middleware/optionalAuth');
 const isAuth = require('../middleware/isAuth');
 const authorize = require('../middleware/authorize');
 
@@ -397,7 +397,13 @@ router.delete('/admin/:id', isAuth, authorize('admin'), deletePlace);
  * /places/{id}:
  *   get:
  *     summary: Get one approved, active place by ID (public)
+ *     description: >
+ *       Public endpoint. If a valid Explorer Bearer token is sent, the first
+ *       open is tracked as a page_view and later opens as return_visit.
  *     tags: [Places]
+ *     security:
+ *       - {}
+ *       - bearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -407,9 +413,14 @@ router.delete('/admin/:id', isAuth, authorize('admin'), deletePlace);
  *     responses:
  *       200:
  *         description: Place details
+ *       400:
+ *         description: Invalid place id
+ *       401:
+ *         description: Invalid or expired token
  *       404:
  *         description: Place not found
  */
-router.get('/:id', getPlaceById);
+router.get('/:id', optionalAuth, getPlaceById);
+
 
 module.exports = router;

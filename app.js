@@ -9,7 +9,8 @@ const swaggerUi = require('swagger-ui-express');
 const swaggerSpec = require('./config/swagger');
 const {
     startSubscriptionJob
-} = require('./jobs/subscriptionjob');
+} = require('./jobs/subscriptionJob');   // J كبيرة، مطابقة لاسم الملف
+
 // CORS — يسمح للـ frontend يكلم الـ API
 app.use((req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -42,8 +43,15 @@ app.use('/user-interests', require('./routes/userInterestRoutes'));
 app.use('/admin-alerts', require('./routes/adminReportAlertRoutes'));
 app.use('/users', require('./routes/userRoutes'));
 app.use('/visits', require('./routes/visitRoutes'));
-app.use('/7awalek', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+app.use('/owner-analytics', require('./routes/ownerAnalyticsRoutes'));
+app.use('/place-interactions', require('./routes/placeInteractionRoutes'));
 
+app.use('/7awalek', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+app.get('/api-docs-json', (req, res) => {
+    res.setHeader('Content-Disposition', 'attachment; filename="hawalek-swagger.json"');
+    res.setHeader('Content-Type', 'application/json');
+    res.send(swaggerSpec);
+});
 
 // Error handling middleware — لازم يكون آخر حاجة قبل الاتصال بالداتا بيز
 app.use((error, req, res, next) => {
