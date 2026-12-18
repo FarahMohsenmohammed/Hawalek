@@ -4,12 +4,14 @@ const router = express.Router();
 const isAuth = require('../middleware/isAuth');
 const authorize = require('../middleware/authorize');
 
+
+
 const {
     comparePlaces,
     getPlaceKpis,
-    getPlaceVisitTrends
+    getPlaceVisitTrends,
+    getPlaceUserDistribution
 } = require('../controllers/ownerAnalyticsController');
-
 /**
  * @swagger
  * tags:
@@ -136,5 +138,40 @@ router.get(
     authorize('owner'),
     getPlaceVisitTrends
 );
-
+/**
+ * @swagger
+ * /owner-analytics/places/user-distribution:
+ *   get:
+ *     summary: Get where the users of my places come from (Owner only)
+ *     description: >
+ *       For each place returns the number of unique users who interacted with
+ *       it, grouped by their registered home city, and how many of them are
+ *       locals (home city is the city of the place) and visitors (home city is
+ *       another city). Each user is counted once per place. Users without a
+ *       registered home city are not counted in the cities or in locals and
+ *       visitors (see usersWithoutHomeCity). The user's current GPS location
+ *       is not used.
+ *     tags: [OwnerAnalytics]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: placeId
+ *         schema:
+ *           type: string
+ *         description: Optional. Return only this place (must be one of my places)
+ *     responses:
+ *       200:
+ *         description: User distribution of each place, sorted by place name
+ *       403:
+ *         description: placeId does not belong to the owner, or the user is not an owner
+ *       422:
+ *         description: Invalid placeId
+ */
+router.get(
+    '/places/user-distribution',
+    isAuth,
+    authorize('owner'),
+    getPlaceUserDistribution
+);
 module.exports = router;

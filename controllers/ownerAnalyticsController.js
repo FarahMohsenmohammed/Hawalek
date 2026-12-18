@@ -11,7 +11,9 @@ const {
     parsePlaceIds,
     parseSelectAll
 } = require('../utils/parseComparisonQuery');
-
+const {
+    getOwnerPlacesUserDistribution
+} = require('../services/placeUserDistributionService');
 
 // ==========================================
 // OWNER - COMPARE PLACES PERFORMANCE
@@ -88,6 +90,31 @@ exports.getPlaceVisitTrends = async (req, res, next) => {
         });
 
         res.status(200).json(visitTrends);
+
+    } catch (err) {
+
+        if (!err.statusCode) {
+            err.statusCode = 500;
+        }
+
+        next(err);
+    }
+};
+// ==========================================
+// OWNER - USER DISTRIBUTION BY CITY
+// ==========================================
+// Query (optional): placeId=<one of my places>
+// No placeId means all of my places.
+
+exports.getPlaceUserDistribution = async (req, res, next) => {
+    try {
+
+        const distribution = await getOwnerPlacesUserDistribution({
+            ownerId: req.userId,
+            placeId: req.query.placeId
+        });
+
+        res.status(200).json(distribution);
 
     } catch (err) {
 

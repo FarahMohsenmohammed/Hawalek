@@ -37,15 +37,13 @@ app.use('/notifications', require('./routes/notificationRoutes'));
 app.use('/menu-images', require('./routes/placeMenuImageRoutes'));
 app.use('/place-images', require('./routes/placeImageRoutes'));
 app.use('/reviews', require('./routes/reviewRoutes'));
-app.use('/review-replies', require('./routes/reviewReplyRoutes'));
 app.use('/favorite-places', require('./routes/favoritePlaceRoutes'));
 app.use('/user-interests', require('./routes/userInterestRoutes'));
 app.use('/admin-alerts', require('./routes/adminReportAlertRoutes'));
 app.use('/users', require('./routes/userRoutes'));
-app.use('/visits', require('./routes/visitRoutes'));
 app.use('/owner-analytics', require('./routes/ownerAnalyticsRoutes'));
 app.use('/place-interactions', require('./routes/placeInteractionRoutes'));
-app.use('/features',require('./routes/featureRoutes'))
+app.use('/features', require('./routes/featureRoutes'))
 app.use('/7awalek', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.get('/api-docs-json', (req, res) => {
     res.setHeader('Content-Disposition', 'attachment; filename="hawalek-swagger.json"');

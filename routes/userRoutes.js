@@ -37,7 +37,7 @@ router.get('/me', isAuth, getMyProfile);
  * @swagger
  * /users/me:
  *   patch:
- *     summary: Update my profile (name, phone numbers)
+ *     summary: Update my profile (name, phone numbers, home city)
  *     tags: [Users]
  *     security:
  *       - bearerAuth: []
@@ -56,11 +56,20 @@ router.get('/me', isAuth, getMyProfile);
  *                 items:
  *                   type: string
  *                 example: ["01012345678"]
+ *               district:
+ *                 type: string
+ *                 nullable: true
+ *                 description: >
+ *                   Id of the district where I live. Its city is my registered
+ *                   home city. Send null to remove it.
+ *                 example: 6a79b3df7b79679ff7e0beee
  *     responses:
  *       200:
  *         description: Profile updated successfully
  *       404:
- *         description: User not found
+ *         description: User not found, or district not found
+ *       422:
+ *         description: district is not a valid district id
  */
 router.patch('/me', isAuth, updateMyProfile);
 

@@ -1,6 +1,26 @@
 const User = require('../models/User');
+const District = require('../models/District');
 const bcrypt = require('bcryptjs');
+const createHttpError = require('../utils/createHttpError');
+const isObjectIdString = require('../utils/isObjectIdString');
 
+
+// The district's city is the user's registered home city. It is used by the
+// Business Owner Analytics (locals vs. visitors), never the GPS location.
+const assertDistrictExists = async (districtId) => {
+    if (!isObjectIdString(districtId)) {
+        throw createHttpError(
+            'district must be a valid district id or null.',
+            422
+        );
+    }
+
+    const districtExists = await District.exists({ _id: districtId });
+
+    if (!districtExists) {
+        throw createHttpError('District not found', 404);
+    }
+};
 
 // Get my profile
 exports.getMyProfile = async (req, res, next) => {
@@ -28,8 +48,10 @@ exports.updateMyProfile = async (req, res, next) => {
     try {
         const {
             fullName,
-            phoneNumbers
-        } = req.body;
+            phoneNumbers,
+            district
+
+        } = req.body ?? {};
 
         const user = await User.findById(req.userId);
 
@@ -46,7 +68,14 @@ exports.updateMyProfile = async (req, res, next) => {
         if (phoneNumbers !== undefined) {
             user.phoneNumbers = phoneNumbers;
         }
+        // null removes the home city.
+        if (district !== undefined) {
+            if (district !== null) {
+                await assertDistrictExists(district);
+            }
 
+            user.district = district;
+        }
         await user.save();
 
         res.status(200).json({
@@ -56,6 +85,7 @@ exports.updateMyProfile = async (req, res, next) => {
                 fullName: user.fullName,
                 email: user.email,
                 phoneNumbers: user.phoneNumbers,
+                district: user.district,
                 location: user.location,
                 profilePicture: user.profilePicture,
                 points: user.points
