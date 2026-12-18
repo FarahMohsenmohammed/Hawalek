@@ -3,7 +3,7 @@ const Place = require('../models/Place');
 const Notification = require('../models/Notification');
 const User = require('../models/User');
 const AdminReportAlert = require('../models/AdminReportAlert');
-
+const isObjectIdString = require('../utils/isObjectIdString');
 const {
     sendPushNotification
 } = require('../services/notificationService');
@@ -39,6 +39,11 @@ exports.createReview = async (req, res, next) => {
 
             error.statusCode = 422;
             throw error;
+        }
+        if (!isObjectIdString(place)) {
+          const error = new Error("Invalid place id.");
+          error.statusCode = 400;
+          throw error;
         }
 
 

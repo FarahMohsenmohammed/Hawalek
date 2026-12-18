@@ -9,7 +9,7 @@ const swaggerUi = require('swagger-ui-express');
 const swaggerSpec = require('./config/swagger');
 const {
     startSubscriptionJob
-} = require('./jobs/subscriptionJob');   // J كبيرة، مطابقة لاسم الملف
+} = require('./jobs/subscriptionjob');   // J كبيرة، مطابقة لاسم الملف
 
 // CORS — يسمح للـ frontend يكلم الـ API
 app.use((req, res, next) => {

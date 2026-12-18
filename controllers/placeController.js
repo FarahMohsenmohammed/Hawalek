@@ -1468,6 +1468,11 @@ exports.getPlaceById = async (
                     'district',
                     'name cityName'
                 )
+                .populate(
+                    'features',
+                    'name'
+                )
+
 
                 .populate(
                     'owner',
