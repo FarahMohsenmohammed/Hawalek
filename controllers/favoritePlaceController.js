@@ -1,6 +1,6 @@
 const FavoritePlace = require('../models/FavoritePlace');
 const Place = require('../models/Place');
-
+const isObjectIdString = require('../utils/isObjectIdString');
 // ==========================================
 // ADD PLACE TO FAVORITES
 // ==========================================
@@ -10,7 +10,18 @@ exports.addFavorite = async (req, res, next) => {
         const { placeId } = req.params;
 
         // Make sure place exists
-        const place = await Place.findById(placeId);
+        if (!isObjectIdString(placeId)) {
+          const error = new Error("Invalid place id");
+          error.statusCode = 400;
+          throw error;
+        }
+
+        const place = await Place.findOne({
+          _id: placeId,
+          approvalStatus: "approved",
+          subscriptionStatus: "active",
+          subscriptionExpiresAt: { $gt: new Date() },
+        });
 
         if (!place) {
             const error = new Error('Place not found');

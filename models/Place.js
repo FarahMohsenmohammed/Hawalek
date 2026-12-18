@@ -247,5 +247,5 @@ placeSchema.index({ district: 1 });
 placeSchema.index({ approvalStatus: 1 });
 placeSchema.index({ subscriptionStatus: 1 });
 placeSchema.index({ subscriptionExpiresAt: 1 });
-
+placeSchema.index({ features: 1 });
 module.exports = mongoose.model('Place', placeSchema);

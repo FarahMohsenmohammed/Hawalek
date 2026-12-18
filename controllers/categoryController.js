@@ -71,7 +71,7 @@ exports.getCategories = async (req, res, next) => {
 // ==========================================
 // UPDATE CATEGORY
 // ==========================================
-// Lets an admin rename a category or retune its minVisitDurationMinutes
+// Lets an admin rename a category 
 // (e.g. after noticing pharmacy visits keep failing the duration check)
 // without having to delete and recreate it.
 
