@@ -322,6 +322,7 @@ exports.createPlace = async (req, res, next) => {
             closingTime,
 
             isOpen24h,
+            features: featureIds,
 
             subscriptionStatus: 'pending',
 
@@ -1313,7 +1314,8 @@ exports.getPlaces = async (
         const {
             search,
             category,
-            district
+            district,
+            features
         } = req.query;
 
 
@@ -1392,12 +1394,12 @@ exports.getPlaces = async (
                     'district',
                     'name cityName'
                 )
-                .populate('features', 'name')
-
+                
                 .populate(
                     'owner',
                     'fullName'
-                );
+                )
+                .populate('features', 'name');
 
 
         res.status(200).json(
