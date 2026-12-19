@@ -85,24 +85,12 @@ router.get('/', getPlaces);
  *         description: Access denied - explorer only
  */
 router.get('/suggested', isAuth, authorize('explorer'), getSuggestedPlaces);
+
 /**
  * @swagger
  * /places/popular:
  *   get:
  *     summary: Get the most popular places of each governorate (public)
- *     description: |
- *       Places are ranked inside their own governorate by a Popularity Score
- *       (0-100) calculated from the last 30 days:
- *
- *       `Popularity Score = Visits Score x 0.70 + Positive Reviews Score x 0.30`
- *
- *       - Total Visits = Page Views + Return Visits.
- *       - Positive Reviews = reviews classified as Positive by Sentiment Analysis
- *         (Neutral, Negative and unclassified reviews are ignored).
- *       - Each metric is scored out of 100 against the highest value among the
- *         places of the same governorate (0 when that highest value is 0).
- *       - Same score: the place saved by more Explorers ranks first.
- *         Saves never change the score.
  *     tags: [Places]
  *     parameters:
  *       - in: query
@@ -118,7 +106,7 @@ router.get('/suggested', isAuth, authorize('explorer'), getSuggestedPlaces);
  *           minimum: 1
  *           maximum: 50
  *           default: 10
- *         description: Places returned per governorate. Ranks always start from 1.
+ *         description: Places returned per governorate.
  *     responses:
  *       200:
  *         description: Ranked popular places grouped by governorate
@@ -128,6 +116,7 @@ router.get('/suggested', isAuth, authorize('explorer'), getSuggestedPlaces);
  *         description: Invalid governorate or limit
  */
 router.get('/popular', getPopularPlaces);
+
 // ==========================================
 // OWNER
 // ==========================================
@@ -144,9 +133,10 @@ router.get('/popular', getPopularPlaces);
  *       required: true
  *       content:
  *         application/json:
- *           schema:
+ *            schema:
  *             type: object
- *             required: [category, governorate, city, district, placeName, businessPhones, address, location] *             properties:
+ *             required: [category, governorate, city, district, placeName, businessPhones, address, location]              
+ *             properties:
  *               category:
  *                 type: string
  *                 example: 6a79b3957b79679ff7e0beec
