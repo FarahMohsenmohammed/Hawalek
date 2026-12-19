@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 
+
 const reviewSchema = new mongoose.Schema({
     place: { type: mongoose.Schema.Types.ObjectId, ref: 'Place', required: true }, // 👈 العلاقة هنا
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -14,5 +15,6 @@ const reviewSchema = new mongoose.Schema({
         ref: 'User'
     }]
 }, { timestamps: true });
+
 
 module.exports = mongoose.model('Review', reviewSchema);
