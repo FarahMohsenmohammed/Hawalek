@@ -11,7 +11,8 @@ const {
     getPlaceKpis,
     getPlaceVisitTrends,
     getPlaceUserDistribution,
-    getPlaceSentiment
+    getPlaceSentiment,
+    exportPlaceAnalytics
 } = require('../controllers/ownerAnalyticsController');
 /**
  * @swagger
@@ -175,14 +176,6 @@ router.get(
     authorize('owner'),
     getPlaceUserDistribution
 );
-router.get(
-    '/places/user-distribution',
-    isAuth,
-    authorize('owner'),
-    getPlaceUserDistribution
-);
-
-// ===== انسخ من هنا =====
 
 /**
  * @swagger
@@ -195,7 +188,9 @@ router.get(
  *       comment only (Arabic or English), never from the star rating.
  *       Only reviews with a completed analysis are counted. With
  *       mode=percentage each value is the count divided by all analysed
- *       reviews of the same bucket, multiplied by 100.
+ *       reviews of the same bucket, multiplied by 100 (also when a single
+ *       sentiment is selected). Dates are in Egypt time and weeks start on
+ *       Monday. Buckets without reviews are returned with zeros.
  *     tags: [OwnerAnalytics]
  *     security:
  *       - bearerAuth: []
@@ -205,6 +200,7 @@ router.get(
  *         required: true
  *         schema:
  *           type: string
+ *         description: One of my places
  *       - in: query
  *         name: sentiment
  *         schema:
@@ -244,5 +240,85 @@ router.get(
     getPlaceSentiment
 );
 
-
+/**
+ * @swagger
+ * /owner-analytics/places/export:
+ *   get:
+ *     summary: Export the analytics of one of my places as Excel or CSV (Owner only)
+ *     description: >
+ *       Downloads a file with the analytics of ONE place: report details, KPIs,
+ *       hourly visits and weekly growth, users by city, locals vs visitors,
+ *       and review sentiment over time. Only the analytics unlocked by the
+ *       active subscription of the place are included, and they use the
+ *       selected filters. Excel gives one sheet per table. CSV gives one file
+ *       with all tables one after the other (UTF-8 with BOM).
+ *     tags: [OwnerAnalytics]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: placeId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: One of my places
+ *       - in: query
+ *         name: format
+ *         required: true
+ *         schema:
+ *           type: string
+ *           enum: [xlsx, csv]
+ *       - in: query
+ *         name: range
+ *         schema:
+ *           type: string
+ *           enum: [last_7_days, last_30_days, last_90_days]
+ *         description: Time range of the KPIs and the hourly visits. No range means all time.
+ *       - in: query
+ *         name: sentiment
+ *         schema:
+ *           type: string
+ *           enum: [all, positive, neutral, negative]
+ *           default: all
+ *       - in: query
+ *         name: sentimentRange
+ *         schema:
+ *           type: string
+ *           enum: [last_7_days, last_30_days, last_90_days, last_1_year]
+ *         description: Time range of the sentiment. Default is range, or last_30_days when there is no range.
+ *       - in: query
+ *         name: grouping
+ *         schema:
+ *           type: string
+ *           enum: [daily, weekly, monthly]
+ *           default: daily
+ *       - in: query
+ *         name: mode
+ *         schema:
+ *           type: string
+ *           enum: [count, percentage]
+ *           default: count
+ *     responses:
+ *       200:
+ *         description: The analytics file
+ *         content:
+ *           application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+ *             schema:
+ *               type: string
+ *               format: binary
+ *           text/csv:
+ *             schema:
+ *               type: string
+ *               format: binary
+ *       403:
+ *         description: The place is not owned by the user, or it has no active subscription
+ *       422:
+ *         description: Missing or invalid placeId, format or filters
+ */
+router.get(
+    '/places/export',
+    isAuth,
+    authorize('owner'),
+    exportPlaceAnalytics
+);
 module.exports = router;

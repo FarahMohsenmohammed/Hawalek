@@ -17,6 +17,9 @@ const {
 const {
     getPlaceSentimentAnalytics
 } = require('../services/placeSentimentAnalyticsService');
+const {
+    exportPlaceAnalytics: createPlaceAnalyticsExport
+} = require('../services/placeAnalyticsExportService');
 
 // ==========================================
 // OWNER - COMPARE PLACES PERFORMANCE
@@ -149,6 +152,47 @@ exports.getPlaceSentiment = async (req, res, next) => {
         });
 
         res.status(200).json(sentiment);
+
+    } catch (err) {
+
+        if (!err.statusCode) {
+            err.statusCode = 500;
+        }
+
+        next(err);
+    }
+};
+
+
+// ==========================================
+// OWNER - EXPORT ANALYTICS OF ONE PLACE
+// ==========================================
+// Query: placeId=<one of my places>             (required)
+//        format=xlsx|csv                         (required)
+//        range=last_7_days|last_30_days|last_90_days   (KPIs and visits)
+//        sentiment=all|positive|neutral|negative
+//        sentimentRange=last_7_days|last_30_days|last_90_days|last_1_year
+//        grouping=daily|weekly|monthly
+//        mode=count|percentage
+// Only the analytics unlocked by the subscription of the place are exported.
+
+exports.exportPlaceAnalytics = async (req, res, next) => {
+    try {
+
+        const { fileName, contentType, buffer } =
+            await createPlaceAnalyticsExport({
+                ownerId: req.userId,
+                query: req.query
+            });
+
+        res.set({
+            'Content-Type': contentType,
+            'Content-Disposition': `attachment; filename="${fileName}"`,
+            'Content-Length': buffer.length,
+            'Cache-Control': 'no-store'
+        });
+
+        res.status(200).send(buffer);
 
     } catch (err) {
 
