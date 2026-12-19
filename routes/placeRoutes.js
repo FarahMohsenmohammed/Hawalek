@@ -101,11 +101,16 @@ router.get('/suggested', isAuth, authorize('explorer'), getSuggestedPlaces);
  *         application/json:
  *           schema:
  *             type: object
- *             required: [category, district, placeName, businessPhones, address, location]
- *             properties:
+ *             required: [category, governorate, city, district, placeName, businessPhones, address, location] *             properties:
  *               category:
  *                 type: string
  *                 example: 6a79b3957b79679ff7e0beec
+ *               governorate:
+ *                 type: string
+ *                 example: Beni Suef
+ *               city:
+ *                 type: string
+ *                 example: Beni Suef
  *               district:
  *                 type: string
  *                 example: 6a79b3df7b79679ff7e0beee
@@ -253,6 +258,12 @@ router.get('/owner/my-places/:id/full', isAuth, authorize('owner'), getMyPlaceFu
  *             type: object
  *             properties:
  *               placeName:
+ *                 type: string
+ *               governorate:
+ *                 type: string
+ *               city:
+ *                 type: string
+ *               district:
  *                 type: string
  *               address:
  *                 type: string
