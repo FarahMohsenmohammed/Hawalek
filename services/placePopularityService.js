@@ -1,5 +1,4 @@
 const Place = require('../models/Place');
-const District = require('../models/District');
 const Review = require('../models/Review');
 const PlaceInteraction = require('../models/PlaceInteraction');
 const FavoritePlace = require('../models/FavoritePlace');
@@ -17,7 +16,6 @@ const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
 const defaultModels = {
     Place,
-    District,
     Review,
     PlaceInteraction,
     FavoritePlace
@@ -34,7 +32,8 @@ const defaultModels = {
 //                    never counted.
 // saves           -> FavoritePlace, all time. Used ONLY to break ties, it is
 //                    never part of the Popularity Score.
-// governorate     -> Place.district -> District.cityName
+// governorate     -> Place.governorate (entered by the owner, never
+//                    derived from the city or the district)
 //
 // Visits and positive reviews are limited to the last 30 days. Every query is
 // grouped by place id, so the numbers of one place are never mixed with
@@ -134,7 +133,7 @@ const rankGovernoratePlaces = (places) => {
         }));
 };
 
-// Groups places by governorate (District.cityName). Names are compared
+// Groups places by governorate (Place.governorate). Names are compared
 // without case and extra spaces, so "Cairo" and "cairo " are one governorate.
 // Returns Map: key -> { governorate, places }
 const groupPlacesByGovernorate = (places) => {
@@ -201,23 +200,29 @@ const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // DATA RETRIEVAL
 // ==========================================
 
+// Builds the filter for "same governorate": no case, no extra spaces around.
+const governorateFilter = (governorate) => ({
+    $regex: `^\\s*${escapeRegex(governorate)}\\s*$`,
+    $options: 'i'
+});
+
 // Places that Explorers can see: approved, active and not expired. These are
 // the same rules as the public places list.
-const findEligiblePlaces = (districtIds, now, PlaceModel) => {
+const findEligiblePlaces = (governorate, now, PlaceModel) => {
     const filter = {
         approvalStatus: 'approved',
         subscriptionStatus: 'active',
         subscriptionExpiresAt: { $gt: now }
     };
 
-    if (districtIds !== undefined) {
-        filter.district = { $in: districtIds };
+    if (governorate !== undefined) {
+        filter.governorate = governorateFilter(governorate);
     }
 
     return PlaceModel.find(filter)
-        .select('placeName category district')
+        .select('placeName category district governorate')
         .populate('category', 'name')
-        .populate('district', 'name cityName')
+        .populate('district', 'name')
         .lean();
 };
 
@@ -346,7 +351,7 @@ const getPopularityMetrics = async (
 
 // Popular places of every governorate, or of one governorate.
 //
-// governorate (optional): name of the governorate (District.cityName),
+// governorate (optional): name of the governorate (Place.governorate),
 //                         not case sensitive. Without it, all governorates.
 // limit (optional): places returned per governorate (default 10, max 50).
 //                   Ranks always start from 1 and are not affected by it.
@@ -369,31 +374,28 @@ const getPopularPlaces = async (
         endDate: now
     };
 
-    let districtIds;
-
     if (selectedGovernorate !== undefined) {
-        const districts = await models.District.find({
-            cityName: {
-                // Same rule as the grouping: no case, no extra spaces around.
-                $regex: `^\\s*${escapeRegex(selectedGovernorate)}\\s*$`,
-                $options: 'i'
-            }
-        })
-            .select('_id')
-            .lean();
+        const governorateExists = await models.Place.exists({
+            governorate: governorateFilter(selectedGovernorate)
+        });
 
-        if (districts.length === 0) {
+        if (!governorateExists) {
             throw createHttpError('Governorate not found.', 404);
         }
-
-        districtIds = districts.map(district => district._id);
     }
 
-    const places = await findEligiblePlaces(districtIds, now, models.Place);
+    const places = await findEligiblePlaces(
+        selectedGovernorate,
+        now,
+        models.Place
+    );
 
-    // A place whose district no longer exists has no governorate.
+    // Places created before the governorate field existed have no governorate
+    // yet, so they cannot be grouped. They are skipped until they are updated.
     const placesWithGovernorate = places.filter(
-        place => place.district && place.district.cityName
+        place =>
+            typeof place.governorate === 'string' &&
+            place.governorate.trim() !== ''
     );
 
     const metricsByPlace = await getPopularityMetrics(
@@ -406,14 +408,16 @@ const getPopularPlaces = async (
         placesWithGovernorate.map(place => ({
             placeId: String(place._id),
             placeName: place.placeName,
-            governorate: place.district.cityName,
+            governorate: place.governorate,
             category: place.category
                 ? { id: String(place.category._id), name: place.category.name }
                 : null,
-            district: {
-                id: String(place.district._id),
-                name: place.district.name
-            },
+            district: place.district
+                ? {
+                    id: String(place.district._id),
+                    name: place.district.name
+                }
+                : null,
             metrics: metricsByPlace.get(String(place._id))
         }))
     );

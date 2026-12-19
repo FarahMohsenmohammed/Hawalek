@@ -5,6 +5,9 @@ const isAuth = require('../middleware/isAuth');
 const authorize = require('../middleware/authorize');
 
 const {
+    getPopularPlaces
+} = require('../controllers/placeDiscoveryController');
+const {
     createPlace,
     getMyPlaces,
     getMyPlaceById,
@@ -82,7 +85,49 @@ router.get('/', getPlaces);
  *         description: Access denied - explorer only
  */
 router.get('/suggested', isAuth, authorize('explorer'), getSuggestedPlaces);
-
+/**
+ * @swagger
+ * /places/popular:
+ *   get:
+ *     summary: Get the most popular places of each governorate (public)
+ *     description: |
+ *       Places are ranked inside their own governorate by a Popularity Score
+ *       (0-100) calculated from the last 30 days:
+ *
+ *       `Popularity Score = Visits Score x 0.70 + Positive Reviews Score x 0.30`
+ *
+ *       - Total Visits = Page Views + Return Visits.
+ *       - Positive Reviews = reviews classified as Positive by Sentiment Analysis
+ *         (Neutral, Negative and unclassified reviews are ignored).
+ *       - Each metric is scored out of 100 against the highest value among the
+ *         places of the same governorate (0 when that highest value is 0).
+ *       - Same score: the place saved by more Explorers ranks first.
+ *         Saves never change the score.
+ *     tags: [Places]
+ *     parameters:
+ *       - in: query
+ *         name: governorate
+ *         schema:
+ *           type: string
+ *         description: Only this governorate (not case sensitive). Without it, every governorate is returned.
+ *         example: Beni Suef
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 50
+ *           default: 10
+ *         description: Places returned per governorate. Ranks always start from 1.
+ *     responses:
+ *       200:
+ *         description: Ranked popular places grouped by governorate
+ *       404:
+ *         description: Governorate not found
+ *       422:
+ *         description: Invalid governorate or limit
+ */
+router.get('/popular', getPopularPlaces);
 // ==========================================
 // OWNER
 // ==========================================
