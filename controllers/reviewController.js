@@ -7,6 +7,10 @@ const isObjectIdString = require('../utils/isObjectIdString');
 const {
     sendPushNotification
 } = require('../services/notificationService');
+const {
+    scheduleSentimentAnalysis,
+    removeReviewSentiment
+} = require('../services/reviewSentimentService');
 
 
 // ==========================================
@@ -41,9 +45,9 @@ exports.createReview = async (req, res, next) => {
             throw error;
         }
         if (!isObjectIdString(place)) {
-          const error = new Error("Invalid place id.");
-          error.statusCode = 400;
-          throw error;
+            const error = new Error("Invalid place id.");
+            error.statusCode = 400;
+            throw error;
         }
 
 
@@ -101,6 +105,11 @@ exports.createReview = async (req, res, next) => {
             comment,
             tags
         });
+
+
+        // Sentiment is analysed in the background and never blocks or
+        // fails the review.
+        await scheduleSentimentAnalysis(review);
 
 
         res.status(201).json({
@@ -219,6 +228,11 @@ exports.updateReview = async (req, res, next) => {
             review.rating = rating;
         }
 
+        // The sentiment depends on the comment only, not on the rating.
+        const commentChanged =
+            comment !== undefined &&
+            comment !== review.comment;
+
         if (comment !== undefined) {
             review.comment = comment;
         }
@@ -229,6 +243,11 @@ exports.updateReview = async (req, res, next) => {
 
 
         await review.save();
+
+
+        if (commentChanged) {
+            await scheduleSentimentAnalysis(review);
+        }
 
 
         res.status(200).json({
@@ -427,6 +446,9 @@ exports.deleteReview = async (req, res, next) => {
             error.statusCode = 404;
             throw error;
         }
+
+
+        await removeReviewSentiment(review._id);
 
 
         res.status(200).json({

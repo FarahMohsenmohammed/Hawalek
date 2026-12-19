@@ -10,7 +10,8 @@ const {
     comparePlaces,
     getPlaceKpis,
     getPlaceVisitTrends,
-    getPlaceUserDistribution
+    getPlaceUserDistribution,
+    getPlaceSentiment
 } = require('../controllers/ownerAnalyticsController');
 /**
  * @swagger
@@ -174,4 +175,74 @@ router.get(
     authorize('owner'),
     getPlaceUserDistribution
 );
+router.get(
+    '/places/user-distribution',
+    isAuth,
+    authorize('owner'),
+    getPlaceUserDistribution
+);
+
+// ===== انسخ من هنا =====
+
+/**
+ * @swagger
+ * /owner-analytics/places/sentiment:
+ *   get:
+ *     summary: Get the review sentiment of one of my places over time (Owner only)
+ *     description: >
+ *       Returns how many reviews of the place are positive, neutral or
+ *       negative in each time bucket. The sentiment comes from the review
+ *       comment only (Arabic or English), never from the star rating.
+ *       Only reviews with a completed analysis are counted. With
+ *       mode=percentage each value is the count divided by all analysed
+ *       reviews of the same bucket, multiplied by 100.
+ *     tags: [OwnerAnalytics]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: placeId
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: sentiment
+ *         schema:
+ *           type: string
+ *           enum: [all, positive, neutral, negative]
+ *           default: all
+ *       - in: query
+ *         name: range
+ *         schema:
+ *           type: string
+ *           enum: [last_7_days, last_30_days, last_90_days, last_1_year]
+ *           default: last_30_days
+ *       - in: query
+ *         name: grouping
+ *         schema:
+ *           type: string
+ *           enum: [daily, weekly, monthly]
+ *           default: daily
+ *       - in: query
+ *         name: mode
+ *         schema:
+ *           type: string
+ *           enum: [count, percentage]
+ *           default: count
+ *     responses:
+ *       200:
+ *         description: Sentiment values of each bucket and of the whole period
+ *       403:
+ *         description: placeId does not belong to the owner, or the user is not an owner
+ *       422:
+ *         description: Missing or invalid placeId, sentiment, range, grouping or mode
+ */
+router.get(
+    '/places/sentiment',
+    isAuth,
+    authorize('owner'),
+    getPlaceSentiment
+);
+
+
 module.exports = router;

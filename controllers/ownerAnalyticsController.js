@@ -14,6 +14,9 @@ const {
 const {
     getOwnerPlacesUserDistribution
 } = require('../services/placeUserDistributionService');
+const {
+    getPlaceSentimentAnalytics
+} = require('../services/placeSentimentAnalyticsService');
 
 // ==========================================
 // OWNER - COMPARE PLACES PERFORMANCE
@@ -115,6 +118,37 @@ exports.getPlaceUserDistribution = async (req, res, next) => {
         });
 
         res.status(200).json(distribution);
+
+    } catch (err) {
+
+        if (!err.statusCode) {
+            err.statusCode = 500;
+        }
+
+        next(err);
+    }
+};
+
+
+// ==========================================
+// OWNER - REVIEW SENTIMENT OVER TIME
+// ==========================================
+// Query: placeId=<one of my places>            (required)
+//        sentiment=all|positive|neutral|negative
+//        range=last_7_days|last_30_days|last_90_days|last_1_year
+//        grouping=daily|weekly|monthly
+//        mode=count|percentage
+// Everything except placeId is optional.
+
+exports.getPlaceSentiment = async (req, res, next) => {
+    try {
+
+        const sentiment = await getPlaceSentimentAnalytics({
+            ownerId: req.userId,
+            query: req.query
+        });
+
+        res.status(200).json(sentiment);
 
     } catch (err) {
 

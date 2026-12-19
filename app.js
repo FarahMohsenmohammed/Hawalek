@@ -9,7 +9,10 @@ const swaggerUi = require('swagger-ui-express');
 const swaggerSpec = require('./config/swagger');
 const {
     startSubscriptionJob
-} = require('./jobs/subscriptionjob');   // J كبيرة، مطابقة لاسم الملف
+} = require('./jobs/subscriptionJob');
+const {
+    startSentimentRetryJob
+} = require('./jobs/sentimentRetryJob');
 
 // CORS — يسمح للـ frontend يكلم الـ API
 app.use((req, res, next) => {
@@ -64,6 +67,7 @@ mongoose
     .connect(process.env.MONGO_URI)
     .then(() => {
         startSubscriptionJob();
+        startSentimentRetryJob();
         app.listen(process.env.PORT || 5000, () => {
             console.log(`Server running on port ${process.env.PORT || 5000}`);
             console.log('MongoDB Connected');
