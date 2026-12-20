@@ -8,6 +8,9 @@ const PlaceMenuImage = require('../models/PlaceMenuImage');
 const PlaceImage = require('../models/PlaceImage');
 const { trackPlaceView } = require('../services/placeInteractionService');
 const cloudinary = require('cloudinary').v2;
+const {
+    findPlanForApproval
+} = require('../services/subscriptionPlanService');
 const Feature = require('../models/Feature')
 const {
     sendPushNotification
@@ -76,8 +79,6 @@ const RATING_WEIGHT = 0.4;
 
 const APPROVAL_SENSITIVE_FIELDS = [
     'category',
-    'governorate',
-    'city',
     'district',
     'placeName',
     'address',
@@ -238,8 +239,6 @@ exports.createPlace = async (req, res, next) => {
 
         const {
             category,
-            governorate,
-            city,
             district,
             placeName,
             businessPhones,
@@ -309,8 +308,6 @@ exports.createPlace = async (req, res, next) => {
             owner: req.userId,
 
             category,
-            governorate,
-            city,
             district,
 
             placeName,
@@ -328,7 +325,6 @@ exports.createPlace = async (req, res, next) => {
             closingTime,
 
             isOpen24h,
-            features: featureIds,
 
             subscriptionStatus: 'pending',
 
@@ -655,8 +651,6 @@ exports.updatePlace = async (
 
         const {
             category,
-            governorate,
-            city,
             district,
             placeName,
             businessPhones,
@@ -694,54 +688,7 @@ exports.updatePlace = async (
             place.category = category;
         }
 
-                // ==========================================
-        // GOVERNORATE
-        // ==========================================
 
-        if (governorate !== undefined) {
-
-            if (
-                typeof governorate !== 'string' ||
-                !governorate.trim()
-            ) {
-
-                const error =
-                    new Error(
-                        'governorate cannot be empty'
-                    );
-
-                error.statusCode = 400;
-
-                throw error;
-            }
-
-            place.governorate = governorate;
-        }
-
-
-        // ==========================================
-        // CITY
-        // ==========================================
-
-        if (city !== undefined) {
-
-            if (
-                typeof city !== 'string' ||
-                !city.trim()
-            ) {
-
-                const error =
-                    new Error(
-                        'city cannot be empty'
-                    );
-
-                error.statusCode = 400;
-
-                throw error;
-            }
-
-            place.city = city;
-        }
         // ==========================================
         // DISTRICT
         // ==========================================
@@ -1369,8 +1316,7 @@ exports.getPlaces = async (
         const {
             search,
             category,
-            district,
-            features
+            district
         } = req.query;
 
 
@@ -1449,12 +1395,12 @@ exports.getPlaces = async (
                     'district',
                     'name cityName'
                 )
-                
+                .populate('features', 'name')
+
                 .populate(
                     'owner',
                     'fullName'
-                )
-                .populate('features', 'name');
+                );
 
 
         res.status(200).json(
@@ -1806,8 +1752,6 @@ exports.getSuggestedPlaces = async (
                 $project: {
                     placeName: 1,
                     description: 1,
-                    governorate: 1,
-                    city: 1,
                     address: 1,
                     businessPhones: 1,
                     socialMedia: 1,
@@ -1929,13 +1873,15 @@ exports.getAllPlacesForAdmin = async (
 // Admin sends:
 //
 // {
-//     "subscriptionDuration": 30
+//     "subscriptionPlan": "<plan id>"
 // }
 //
 // Result:
 // - approvalStatus = approved
+// - subscriptionPlan = the chosen plan
 // - subscriptionStatus = active
 // - subscriptionStartDate = now
+// - subscriptionDuration = plan.durationDays
 // - subscriptionExpiresAt = start + duration
 
 exports.approvePlace = async (
@@ -1964,29 +1910,15 @@ exports.approvePlace = async (
 
 
         // ==========================================
-        // ADMIN SUBSCRIPTION DURATION
+        // ADMIN SUBSCRIPTION PLAN
         // ==========================================
+        // The plan decides how long the subscription
+        // lasts and which analytics items the owner can use.
 
-        const duration =
-            Number(
-                req.body.subscriptionDuration
+        const plan =
+            await findPlanForApproval(
+                req.body?.subscriptionPlan
             );
-
-
-        if (
-            !Number.isInteger(duration) ||
-            duration <= 0
-        ) {
-
-            const error =
-                new Error(
-                    'Subscription duration must be a positive number of days'
-                );
-
-            error.statusCode = 422;
-
-            throw error;
-        }
 
 
         // ==========================================
@@ -2047,9 +1979,9 @@ exports.approvePlace = async (
             'approved';
 
 
-        // Admin decides duration.
+        // The plan decides the duration.
         place.subscriptionDuration =
-            duration;
+            plan.durationDays;
 
 
         // Subscription starts when
@@ -2060,6 +1992,10 @@ exports.approvePlace = async (
 
         place.subscriptionStatus =
             'active';
+
+        // Admin chooses the subscription plan.
+        place.subscriptionPlan =
+            plan._id;
 
 
         // Place model pre-save hook calculates

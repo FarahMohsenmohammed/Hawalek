@@ -3,6 +3,10 @@ const router = express.Router();
 
 const isAuth = require('../middleware/isAuth');
 const authorize = require('../middleware/authorize');
+const requireAnalyticsItem = require('../middleware/requireAnalyticsItem');
+const {
+    ANALYTICS_ITEMS
+} = require('../constants/analyticsItemsConfig');
 
 
 
@@ -12,6 +16,7 @@ const {
     getPlaceVisitTrends,
     getPlaceUserDistribution,
     getPlaceSentiment,
+    getPlaceOverview,
     exportPlaceAnalytics
 } = require('../controllers/ownerAnalyticsController');
 /**
@@ -60,7 +65,13 @@ const {
  *       422:
  *         description: Invalid range, invalid ids, fewer than two places, or both placeIds and selectAll sent
  */
-router.get('/places/compare', isAuth, authorize('owner'), comparePlaces);
+router.get(
+    '/places/compare',
+    isAuth,
+    authorize('owner'),
+    requireAnalyticsItem(ANALYTICS_ITEMS.PLACE_COMPARISON),
+    comparePlaces
+);
 
 /**
  * @swagger
@@ -96,7 +107,13 @@ router.get('/places/compare', isAuth, authorize('owner'), comparePlaces);
  *       422:
  *         description: Invalid range or placeId
  */
-router.get('/places/kpis', isAuth, authorize('owner'), getPlaceKpis);
+router.get(
+    '/places/kpis',
+    isAuth,
+    authorize('owner'),
+    requireAnalyticsItem(ANALYTICS_ITEMS.KPIS),
+    getPlaceKpis
+);
 
 /**
  * @swagger
@@ -138,6 +155,7 @@ router.get(
     '/places/visit-trends',
     isAuth,
     authorize('owner'),
+    requireAnalyticsItem(ANALYTICS_ITEMS.VISIT_TRENDS),
     getPlaceVisitTrends
 );
 /**
@@ -174,6 +192,7 @@ router.get(
     '/places/user-distribution',
     isAuth,
     authorize('owner'),
+    requireAnalyticsItem(ANALYTICS_ITEMS.USER_DISTRIBUTION),
     getPlaceUserDistribution
 );
 
@@ -237,7 +256,73 @@ router.get(
     '/places/sentiment',
     isAuth,
     authorize('owner'),
+    requireAnalyticsItem(ANALYTICS_ITEMS.SENTIMENT),
     getPlaceSentiment
+);
+
+/**
+ * @swagger
+ * /owner-analytics/places/overview:
+ *   get:
+ *     summary: Get the analytics of one of my places, only the items my plan unlocks (Owner only)
+ *     description: >
+ *       Returns the analytics of ONE place in a single response: KPIs, visit
+ *       trends, user distribution and review sentiment. The response has only
+ *       the items unlocked by the subscription plan of the place, and
+ *       `unlockedItems` lists them. Locked items are not in the response.
+ *       The plan is read on every request, so a change made by the admin
+ *       applies at once.
+ *     tags: [OwnerAnalytics]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: placeId
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: range
+ *         schema:
+ *           type: string
+ *           enum: [last_7_days, last_30_days, last_90_days]
+ *         description: Time range of the KPIs and the hourly visits. No range means all time.
+ *       - in: query
+ *         name: sentiment
+ *         schema:
+ *           type: string
+ *           enum: [all, positive, neutral, negative]
+ *           default: all
+ *       - in: query
+ *         name: sentimentRange
+ *         schema:
+ *           type: string
+ *           enum: [last_7_days, last_30_days, last_90_days, last_1_year]
+ *       - in: query
+ *         name: grouping
+ *         schema:
+ *           type: string
+ *           enum: [daily, weekly, monthly]
+ *           default: daily
+ *       - in: query
+ *         name: mode
+ *         schema:
+ *           type: string
+ *           enum: [count, percentage]
+ *           default: count
+ *     responses:
+ *       200:
+ *         description: place, filters, unlockedItems and analytics (unlocked items only)
+ *       403:
+ *         description: The place is not owned by the user, or it has no active subscription plan
+ *       422:
+ *         description: Missing or invalid placeId or filters
+ */
+router.get(
+    '/places/overview',
+    isAuth,
+    authorize('owner'),
+    getPlaceOverview
 );
 
 /**
@@ -249,7 +334,7 @@ router.get(
  *       Downloads a file with the analytics of ONE place: report details, KPIs,
  *       hourly visits and weekly growth, users by city, locals vs visitors,
  *       and review sentiment over time. Only the analytics unlocked by the
- *       active subscription of the place are included, and they use the
+ *       active subscription plan of the place are included, and they use the
  *       selected filters. Excel gives one sheet per table. CSV gives one file
  *       with all tables one after the other (UTF-8 with BOM).
  *     tags: [OwnerAnalytics]
@@ -311,7 +396,7 @@ router.get(
  *               type: string
  *               format: binary
  *       403:
- *         description: The place is not owned by the user, or it has no active subscription
+ *         description: The place is not owned by the user, it has no active subscription plan, or the plan has no exportable analytics
  *       422:
  *         description: Missing or invalid placeId, format or filters
  */

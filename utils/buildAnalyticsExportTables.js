@@ -1,8 +1,10 @@
 const {
-    ANALYTICS_SECTIONS
-} = require('../constants/analyticsExportConfig');
+    ANALYTICS_ITEMS,
+    PLACE_ANALYTICS_SECTIONS
+} = require('../constants/analyticsItemsConfig');
 
 const NOT_AVAILABLE = 'N/A';
+const ALL_TIME = 'all_time';
 const KPI_LABELS = Object.freeze([
     ['totalVisits', 'Total visits'],
     ['pageViews', 'Page views'],
@@ -21,7 +23,9 @@ const formatHour = (hour) => `${String(hour).padStart(2, '0')}:00`;
 // Every table is { name (sheet name, max 31 characters), title, columns, rows }.
 // A table is one sheet in Excel and one block in CSV.
 
-const buildReportTable = ({ place, generatedAt, filters, sections, data }) => {
+const buildReportTable = ({ place, generatedAt, filters, data }) => {
+    const sections = PLACE_ANALYTICS_SECTIONS.filter(item => data[item]);
+
     const rows = [
         ['Place', place.name],
         ['Place ID', place.id],
@@ -29,25 +33,30 @@ const buildReportTable = ({ place, generatedAt, filters, sections, data }) => {
         ['Included analytics', sections.join(', ')]
     ];
 
-    if (data.kpis || data.visitTrends) {
-        const hasRange = filters.range !== undefined;
-        const rangeStart = data.kpis?.startDate ?? data.visitTrends?.hourlyPeriod.startDate;
-        const rangeEnd = data.kpis?.endDate ?? data.visitTrends?.hourlyPeriod.endDate;
+    const kpis = data[ANALYTICS_ITEMS.KPIS];
+    const visitTrends = data[ANALYTICS_ITEMS.VISIT_TRENDS];
+
+    if (kpis || visitTrends) {
+        const hasRange = filters.range !== ALL_TIME;
+        const rangeStart = kpis?.startDate ?? visitTrends?.hourlyPeriod.startDate;
+        const rangeEnd = kpis?.endDate ?? visitTrends?.hourlyPeriod.endDate;
 
         rows.push(
-            ['Time range (KPIs and visits)', filters.range ?? 'all_time'],
+            ['Time range (KPIs and visits)', filters.range],
             ['Range start (UTC)', hasRange ? toIsoString(rangeStart) : NOT_AVAILABLE],
             ['Range end (UTC)', toIsoString(rangeEnd)]
         );
     }
 
-    if (data.sentiment) {
+    const sentiment = data[ANALYTICS_ITEMS.SENTIMENT];
+
+    if (sentiment) {
         rows.push(
             ['Sentiment filter', filters.sentiment],
             ['Sentiment time range', filters.sentimentRange],
             ['Sentiment grouping', filters.grouping],
             ['Sentiment display mode', filters.mode],
-            ['Sentiment period (Cairo time)', `${data.sentiment.period.from} to ${data.sentiment.period.to}`]
+            ['Sentiment period (Cairo time)', `${sentiment.period.from} to ${sentiment.period.to}`]
         );
     }
 
@@ -63,8 +72,8 @@ const buildKpiTables = (kpis) => [
     }
 ];
 
-const buildVisitTrendTables = (placeTrends, visitTrends) => {
-    const { weeklyGrowth } = placeTrends;
+const buildVisitTrendTables = (visitTrends) => {
+    const { weeklyGrowth } = visitTrends;
     const { currentPeriod, previousPeriod } = visitTrends.weeklyPeriods;
 
     return [
@@ -72,7 +81,7 @@ const buildVisitTrendTables = (placeTrends, visitTrends) => {
             name: 'Hourly Visits',
             title: `Hourly visits (${visitTrends.timeZone} time)`,
             columns: ['Hour', 'Visits'],
-            rows: placeTrends.hourlyVisits.map(({ hour, visits }) => [
+            rows: visitTrends.hourlyVisits.map(({ hour, visits }) => [
                 formatHour(hour),
                 visits
             ])
@@ -168,37 +177,27 @@ const buildSentimentTables = (sentiment) => {
 };
 
 // Turns the analytics of ONE place into the tables of the export file.
-// Only the sections that were collected (the unlocked ones) are included.
-const buildAnalyticsExportTables = ({
-    place,
-    generatedAt,
-    filters,
-    sections,
-    data
-}) => {
-    const tables = [
-        buildReportTable({ place, generatedAt, filters, sections, data })
-    ];
+// data holds only the unlocked items (see the place overview), so a locked
+// item never gets a table.
+const buildAnalyticsExportTables = ({ place, generatedAt, filters, data }) => {
+    const tables = [buildReportTable({ place, generatedAt, filters, data })];
 
-    if (sections.includes(ANALYTICS_SECTIONS.KPIS) && data.kpis) {
-        tables.push(...buildKpiTables(data.kpis.place));
+    if (data[ANALYTICS_ITEMS.KPIS]) {
+        tables.push(...buildKpiTables(data[ANALYTICS_ITEMS.KPIS]));
     }
 
-    if (sections.includes(ANALYTICS_SECTIONS.VISIT_TRENDS) && data.visitTrends) {
+    if (data[ANALYTICS_ITEMS.VISIT_TRENDS]) {
+        tables.push(...buildVisitTrendTables(data[ANALYTICS_ITEMS.VISIT_TRENDS]));
+    }
+
+    if (data[ANALYTICS_ITEMS.USER_DISTRIBUTION]) {
         tables.push(
-            ...buildVisitTrendTables(data.visitTrends.place, data.visitTrends)
+            ...buildUserDistributionTables(data[ANALYTICS_ITEMS.USER_DISTRIBUTION])
         );
     }
 
-    if (
-        sections.includes(ANALYTICS_SECTIONS.USER_DISTRIBUTION) &&
-        data.userDistribution
-    ) {
-        tables.push(...buildUserDistributionTables(data.userDistribution.place));
-    }
-
-    if (sections.includes(ANALYTICS_SECTIONS.SENTIMENT) && data.sentiment) {
-        tables.push(...buildSentimentTables(data.sentiment));
+    if (data[ANALYTICS_ITEMS.SENTIMENT]) {
+        tables.push(...buildSentimentTables(data[ANALYTICS_ITEMS.SENTIMENT]));
     }
 
     return tables;

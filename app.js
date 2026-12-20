@@ -46,6 +46,7 @@ app.use('/admin-alerts', require('./routes/adminReportAlertRoutes'));
 app.use('/users', require('./routes/userRoutes'));
 app.use('/owner-analytics', require('./routes/ownerAnalyticsRoutes'));
 app.use('/place-interactions', require('./routes/placeInteractionRoutes'));
+app.use('/subscription-plans', require('./routes/subscriptionPlanRoutes'));
 app.use('/features', require('./routes/featureRoutes'))
 app.use('/7awalek', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.get('/api-docs-json', (req, res) => {

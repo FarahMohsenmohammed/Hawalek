@@ -5,9 +5,6 @@ const isAuth = require('../middleware/isAuth');
 const authorize = require('../middleware/authorize');
 
 const {
-    getPopularPlaces
-} = require('../controllers/placeDiscoveryController');
-const {
     createPlace,
     getMyPlaces,
     getMyPlaceById,
@@ -86,37 +83,6 @@ router.get('/', getPlaces);
  */
 router.get('/suggested', isAuth, authorize('explorer'), getSuggestedPlaces);
 
-/**
- * @swagger
- * /places/popular:
- *   get:
- *     summary: Get the most popular places of each governorate (public)
- *     tags: [Places]
- *     parameters:
- *       - in: query
- *         name: governorate
- *         schema:
- *           type: string
- *         description: Only this governorate (not case sensitive). Without it, every governorate is returned.
- *         example: Beni Suef
- *       - in: query
- *         name: limit
- *         schema:
- *           type: integer
- *           minimum: 1
- *           maximum: 50
- *           default: 10
- *         description: Places returned per governorate.
- *     responses:
- *       200:
- *         description: Ranked popular places grouped by governorate
- *       404:
- *         description: Governorate not found
- *       422:
- *         description: Invalid governorate or limit
- */
-router.get('/popular', getPopularPlaces);
-
 // ==========================================
 // OWNER
 // ==========================================
@@ -133,19 +99,13 @@ router.get('/popular', getPopularPlaces);
  *       required: true
  *       content:
  *         application/json:
- *            schema:
+ *           schema:
  *             type: object
- *             required: [category, governorate, city, district, placeName, businessPhones, address, location]              
+ *             required: [category, district, placeName, businessPhones, address, location]
  *             properties:
  *               category:
  *                 type: string
  *                 example: 6a79b3957b79679ff7e0beec
- *               governorate:
- *                 type: string
- *                 example: Beni Suef
- *               city:
- *                 type: string
- *                 example: Beni Suef
  *               district:
  *                 type: string
  *                 example: 6a79b3df7b79679ff7e0beee
@@ -294,12 +254,6 @@ router.get('/owner/my-places/:id/full', isAuth, authorize('owner'), getMyPlaceFu
  *             properties:
  *               placeName:
  *                 type: string
- *               governorate:
- *                 type: string
- *               city:
- *                 type: string
- *               district:
- *                 type: string
  *               address:
  *                 type: string
  *               description:
@@ -384,17 +338,16 @@ router.get('/admin/all', isAuth, authorize('admin'), getAllPlacesForAdmin);
  *         application/json:
  *           schema:
  *             type: object
- *             required: [subscriptionDuration]
+ *             required: [subscriptionPlan]
  *             properties:
- *               subscriptionDuration:
- *                 type: integer
- *                 description: Subscription length in days
- *                 example: 30
+ *               subscriptionPlan:
+ *                 type: string
+ *                 description: Id of an active subscription plan (see /subscription-plans). The plan decides how many days the subscription lasts and which analytics items the owner can use.
  *     responses:
  *       200:
  *         description: Place approved and subscription activated; nearby explorers notified
  *       422:
- *         description: Subscription duration must be a positive number of days, or place location missing
+ *         description: subscriptionPlan missing, not active or without a duration, or place location missing
  *       404:
  *         description: Place not found
  */
