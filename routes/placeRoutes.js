@@ -66,7 +66,7 @@ const {
  *       200:
  *         description: List of approved, active places
  */
-router.get('/', getPlaces);
+router.get('/', optionalAuth, getPlaces);
 
 /**
  * @swagger

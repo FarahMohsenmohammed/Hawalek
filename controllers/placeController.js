@@ -7,6 +7,7 @@ const Review = require('../models/Review');
 const PlaceMenuImage = require('../models/PlaceMenuImage');
 const PlaceImage = require('../models/PlaceImage');
 const { trackPlaceView } = require('../services/placeInteractionService');
+const { trackSearch } = require('../services/recentSearchService');
 const cloudinary = require('cloudinary').v2;
 const Feature = require('../models/Feature')
 const {
@@ -1365,102 +1366,69 @@ exports.getPlaces = async (
 ) => {
 
     try {
+      const { search, category, district, features } = req.query;
 
-        const {
-            search,
-            category,
-            district,
-            features
-        } = req.query;
+      const filter = {
+        approvalStatus: "approved",
 
+        subscriptionStatus: "active",
 
-        const filter = {
+        subscriptionExpiresAt: {
+          $gt: new Date(),
+        },
+      };
 
-            approvalStatus: 'approved',
+      // ==========================================
+      // SEARCH
+      // ==========================================
 
-            subscriptionStatus: 'active',
+      if (search) {
+        filter.placeName = {
+          $regex: search,
 
-            subscriptionExpiresAt: {
-                $gt: new Date()
-            }
+          $options: "i",
         };
+      }
 
+      // ==========================================
+      // CATEGORY
+      // ==========================================
 
-        // ==========================================
-        // SEARCH
-        // ==========================================
+      if (category && isValidObjectId(category)) {
+        filter.category = category;
+      }
 
-        if (search) {
+      // ==========================================
+      // DISTRICT
+      // ==========================================
 
-            filter.placeName = {
+      if (district && isValidObjectId(district)) {
+        filter.district = district;
+      }
+      // ==========================================
+      // FEATURES (place must have ALL selected)
+      // ==========================================
 
-                $regex: search,
+      const featureIds = parseIdList(features);
 
-                $options: 'i'
-            };
-        }
+      if (featureIds.length) {
+        filter.features = { $all: featureIds };
+      }
+      // Saving the search is best-effort: it must never delay or break
+      // the response. Only logged-in explorers have a search history.
+      if (search && req.userId && req.userRole === "explorer") {
+        trackSearch(req.userId, search);
+      }
+      const places = await Place.find(filter)
 
+        .populate("category", "name")
 
-        // ==========================================
-        // CATEGORY
-        // ==========================================
+        .populate("district", "name cityName")
 
-        if (
-            category &&
-            isValidObjectId(category)
-        ) {
+        .populate("owner", "fullName")
+        .populate("features", "name");
 
-            filter.category =
-                category;
-        }
-
-
-        // ==========================================
-        // DISTRICT
-        // ==========================================
-
-        if (
-            district &&
-            isValidObjectId(district)
-        ) {
-
-            filter.district =
-                district;
-        }
-        // ==========================================
-        // FEATURES (place must have ALL selected)
-        // ==========================================
-
-        const featureIds = parseIdList(features);
-
-        if (featureIds.length) {
-            filter.features = { $all: featureIds };
-        }
-
-        const places =
-            await Place.find(filter)
-
-                .populate(
-                    'category',
-                    'name'
-                )
-
-                .populate(
-                    'district',
-                    'name cityName'
-                )
-                
-                .populate(
-                    'owner',
-                    'fullName'
-                )
-                .populate('features', 'name');
-
-
-        res.status(200).json(
-            places
-        );
-
+      res.status(200).json(places);
     } catch (err) {
 
         if (!err.statusCode) {
