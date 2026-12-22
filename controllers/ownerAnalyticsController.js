@@ -20,6 +20,15 @@ const {
 const {
     exportPlaceAnalytics: createPlaceAnalyticsExport
 } = require('../services/placeAnalyticsExportService');
+const {
+    getPlaceAnalyticsOverview: fetchPlaceAnalyticsOverview
+} = require('../services/placeAnalyticsOverviewService');
+const keepUnlockedPlaces = require('../utils/keepUnlockedPlaces');
+const createHttpError = require('../utils/createHttpError');
+const {
+    ANALYTICS_ITEMS,
+    ANALYTICS_ITEM_LABELS
+} = require('../constants/analyticsItemsConfig');
 
 // ==========================================
 // OWNER - COMPARE PLACES PERFORMANCE
@@ -30,11 +39,36 @@ const {
 exports.comparePlaces = async (req, res, next) => {
     try {
 
+        const { ownedPlaceIds, unlockedPlaceIds } = req.analyticsAccess;
+
+        let placeIds = parsePlaceIds(req.query.placeIds);
+        let selectAll = parseSelectAll(req.query.selectAll);
+
+        if (selectAll === true && placeIds === undefined) {
+
+            // "All my places" means all places whose plan includes the comparison.
+            placeIds = [...unlockedPlaceIds];
+            selectAll = false;
+
+        } else if (
+            placeIds !== undefined &&
+            placeIds.some(id =>
+                ownedPlaceIds.has(id.toLowerCase()) &&
+                !unlockedPlaceIds.has(id.toLowerCase())
+            )
+        ) {
+
+            throw createHttpError(
+                `Your subscription plan does not include ${ANALYTICS_ITEM_LABELS[ANALYTICS_ITEMS.PLACE_COMPARISON]} for one or more selected places.`,
+                403
+            );
+        }
+
         const comparison = await comparePlacesForOwner({
             ownerId: req.userId,
             range: req.query.range,
-            placeIds: parsePlaceIds(req.query.placeIds),
-            selectAll: parseSelectAll(req.query.selectAll)
+            placeIds,
+            selectAll
         });
 
         res.status(200).json(comparison);
@@ -66,7 +100,9 @@ exports.getPlaceKpis = async (req, res, next) => {
             placeId: req.query.placeId
         });
 
-        res.status(200).json(kpis);
+        res.status(200).json(
+            keepUnlockedPlaces(kpis, req.analyticsAccess.unlockedPlaceIds)
+        );
 
     } catch (err) {
 
@@ -95,7 +131,9 @@ exports.getPlaceVisitTrends = async (req, res, next) => {
             placeId: req.query.placeId
         });
 
-        res.status(200).json(visitTrends);
+        res.status(200).json(
+            keepUnlockedPlaces(visitTrends, req.analyticsAccess.unlockedPlaceIds)
+        );
 
     } catch (err) {
 
@@ -120,7 +158,9 @@ exports.getPlaceUserDistribution = async (req, res, next) => {
             placeId: req.query.placeId
         });
 
-        res.status(200).json(distribution);
+        res.status(200).json(
+            keepUnlockedPlaces(distribution, req.analyticsAccess.unlockedPlaceIds)
+        );
 
     } catch (err) {
 
@@ -193,6 +233,39 @@ exports.exportPlaceAnalytics = async (req, res, next) => {
         });
 
         res.status(200).send(buffer);
+
+    } catch (err) {
+
+        if (!err.statusCode) {
+            err.statusCode = 500;
+        }
+
+        next(err);
+    }
+};
+
+
+// ==========================================
+// OWNER - ANALYTICS OF ONE PLACE (UNLOCKED ITEMS ONLY)
+// ==========================================
+// Query: placeId=<one of my places>             (required)
+//        range=last_7_days|last_30_days|last_90_days   (KPIs and visits)
+//        sentiment=all|positive|neutral|negative
+//        sentimentRange=last_7_days|last_30_days|last_90_days|last_1_year
+//        grouping=daily|weekly|monthly
+//        mode=count|percentage
+// The response has only the analytics items unlocked by the subscription
+// plan of the place. Locked items are not in it.
+
+exports.getPlaceOverview = async (req, res, next) => {
+    try {
+
+        const overview = await fetchPlaceAnalyticsOverview({
+            ownerId: req.userId,
+            query: req.query
+        });
+
+        res.status(200).json(overview);
 
     } catch (err) {
 

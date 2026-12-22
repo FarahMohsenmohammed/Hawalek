@@ -36,31 +36,6 @@ const placeSchema = new mongoose.Schema(
             ref: 'District',
             required: true
         },
-        // ==========================================
-        // ADDRESS DATA (Governorate / City / District)
-        // ==========================================
-        // The owner enters governorate, city and district separately.
-        // The governorate is NOT derived from the city.
-        // (district is the reference defined above.)
-        //
-        // Required for new places only, so places created before these
-        // fields existed can still be saved (e.g. by admin approval).
-
-        governorate: {
-            type: String,
-            trim: true,
-            required: function () {
-                return this.isNew;
-            }
-        },
-
-        city: {
-            type: String,
-            trim: true,
-            required: function () {
-                return this.isNew;
-            }
-        },
 
         // ==========================================
         // PLACE INFORMATION
@@ -213,6 +188,13 @@ const placeSchema = new mongoose.Schema(
             default: null
         },
 
+        // The plan chosen by the admin. It decides which analytics items
+        // the owner can use while the subscription is active.
+        subscriptionPlan: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'SubscriptionPlan'
+        },
+
         // ==========================================
         // ADMIN APPROVAL
         // ==========================================
@@ -226,9 +208,9 @@ const placeSchema = new mongoose.Schema(
             ],
             default: 'pending'
         },
-        
-        features: 
-        [{ type: mongoose.Schema.Types.ObjectId, ref: 'Feature' }],
+
+        features:
+            [{ type: mongoose.Schema.Types.ObjectId, ref: 'Feature' }],
     },
 
     {
