@@ -206,6 +206,12 @@ const placeSchema = new mongoose.Schema(
             ],
             default: 'pending'
         },
+        // The plan (features) of the place. Set by the admin.
+        subscriptionPlan: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'SubscriptionPlan',
+            default: null
+        },
 
         // ==========================================
         // ADMIN APPROVAL

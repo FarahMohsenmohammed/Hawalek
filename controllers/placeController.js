@@ -8,6 +8,7 @@ const PlaceMenuImage = require('../models/PlaceMenuImage');
 const PlaceImage = require('../models/PlaceImage');
 const { trackPlaceView } = require('../services/placeInteractionService');
 const { trackSearch } = require('../services/recentSearchService');
+const SubscriptionPlan = require('../models/SubscriptionPlan');
 const cloudinary = require('cloudinary').v2;
 const Feature = require('../models/Feature')
 const {
@@ -2028,7 +2029,32 @@ exports.approvePlace = async (
 
         place.subscriptionStatus =
             'active';
+        // Optional: the admin can choose the subscription plan
+        // (its features) while approving the place.
+        if (req.body.subscriptionPlanId) {
 
+            if (
+                !isValidObjectId(
+                    req.body.subscriptionPlanId
+                ) ||
+                !(await SubscriptionPlan.exists({
+                    _id: req.body.subscriptionPlanId
+                }))
+            ) {
+
+                const error =
+                    new Error(
+                        'Subscription plan not found'
+                    );
+
+                error.statusCode = 404;
+
+                throw error;
+            }
+
+        place.subscriptionPlan =
+                req.body.subscriptionPlanId;
+        }
 
         // Place model pre-save hook calculates
         // subscriptionExpiresAt.

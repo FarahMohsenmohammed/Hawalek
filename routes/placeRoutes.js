@@ -390,6 +390,9 @@ router.get('/admin/all', isAuth, authorize('admin'), getAllPlacesForAdmin);
  *                 type: integer
  *                 description: Subscription length in days
  *                 example: 30
+ *               subscriptionPlanId:
+ *                 type: string
+ *                 description: Optional. The subscription plan (features) of the place
  *     responses:
  *       200:
  *         description: Place approved and subscription activated; nearby explorers notified

@@ -46,6 +46,8 @@ app.use('/admin-alerts', require('./routes/adminReportAlertRoutes'));
 app.use('/users', require('./routes/userRoutes'));
 app.use('/owner-analytics', require('./routes/ownerAnalyticsRoutes'));
 app.use('/recent-searches', require('./routes/recentSearchRoutes'));
+app.use('/subscription-plans', require('./routes/subscriptionPlanRoutes'));
+app.use('/offers', require('./routes/offerRoutes'));
 app.use('/place-interactions', require('./routes/placeInteractionRoutes'));
 app.use('/features', require('./routes/featureRoutes'))
 app.use('/7awalek', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
