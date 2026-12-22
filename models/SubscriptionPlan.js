@@ -49,6 +49,12 @@ const subscriptionPlanSchema = new mongoose.Schema(
         isActive: {
             type: Boolean,
             default: true
+        },
+        features: {
+            offersAndDiscounts: {
+                type: Boolean,
+                default: false
+            }
         }
     },
     { timestamps: true }

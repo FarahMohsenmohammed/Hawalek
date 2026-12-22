@@ -1,3 +1,6 @@
+const createHttpError = require('../utils/createHttpError');
+const { PLAN_FEATURES } = require('../constants/offerConfig');
+
 const {
     listAnalyticsItems,
     listPlans,
@@ -8,18 +11,56 @@ const {
     assignPlanToPlace
 } = require('../services/subscriptionPlanService');
 
+// [FROM YOUR BRANCH] Only known plan features are accepted.
+const KNOWN_FEATURES = Object.values(PLAN_FEATURES);
+
 // Sends the error to the error handler with a status code.
 const handle = (action) => async (req, res, next) => {
     try {
         await action(req, res);
     } catch (err) {
+        // [FROM YOUR BRANCH] Duplicate plan name.
+        if (err.code === 11000) {
+            err = createHttpError('A plan with this name already exists.', 409);
+        }
+
         if (!err.statusCode) {
-            err.statusCode = 500;
+            // [FROM YOUR BRANCH] Mongoose validation errors are 422, not 500.
+            err.statusCode = err.name === 'ValidationError' ? 422 : 500;
         }
 
         next(err);
     }
 };
+
+// [FROM YOUR BRANCH] Each feature must be a known name with a true/false value.
+const parseFeatures = (features) => {
+    if (features === null || typeof features !== 'object' || Array.isArray(features)) {
+        throw createHttpError('features must be an object.', 422);
+    }
+
+    const parsed = {};
+
+    for (const [name, value] of Object.entries(features)) {
+        if (!KNOWN_FEATURES.includes(name)) {
+            throw createHttpError(`Unknown plan feature: ${name}.`, 422);
+        }
+
+        if (typeof value !== 'boolean') {
+            throw createHttpError(`Feature ${name} must be true or false.`, 422);
+        }
+
+        parsed[name] = value;
+    }
+
+    return parsed;
+};
+
+// Validates req.body.features only when the client sent it.
+const withParsedFeatures = (body = {}) =>
+    body.features === undefined
+        ? body
+        : { ...body, features: parseFeatures(body.features) };
 
 
 // ==========================================
@@ -44,7 +85,7 @@ exports.getSubscriptionPlan = handle(async (req, res) => {
 });
 
 exports.createSubscriptionPlan = handle(async (req, res) => {
-    const plan = await createPlan(req.body);
+    const plan = await createPlan(withParsedFeatures(req.body));
 
     res.status(201).json({
         message: 'Subscription plan created successfully.',
@@ -52,8 +93,10 @@ exports.createSubscriptionPlan = handle(async (req, res) => {
     });
 });
 
+// A change applies at once to every place on the plan: offers cannot be
+// created or published as soon as the feature is switched off.
 exports.updateSubscriptionPlan = handle(async (req, res) => {
-    const plan = await updatePlan(req.params.id, req.body);
+    const plan = await updatePlan(req.params.id, withParsedFeatures(req.body));
 
     res.status(200).json({
         message: 'Subscription plan updated successfully.',
