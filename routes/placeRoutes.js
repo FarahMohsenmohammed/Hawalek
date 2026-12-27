@@ -340,7 +340,6 @@ router.get('/admin/all', isAuth, authorize('admin'), getAllPlacesForAdmin);
  *             type: object
  *             required: [subscriptionPlan]
  *             properties:
-<<<<<<< HEAD
  *               subscriptionDuration:
  *                 type: integer
  *                 description: Subscription length in days
@@ -348,11 +347,6 @@ router.get('/admin/all', isAuth, authorize('admin'), getAllPlacesForAdmin);
  *               subscriptionPlanId:
  *                 type: string
  *                 description: Optional. The subscription plan (features) of the place
-=======
- *               subscriptionPlan:
- *                 type: string
- *                 description: Id of an active subscription plan (see /subscription-plans). The plan decides how many days the subscription lasts and which analytics items the owner can use.
->>>>>>> origin/main
  *     responses:
  *       200:
  *         description: Place approved and subscription activated; nearby explorers notified

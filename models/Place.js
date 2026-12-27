@@ -188,13 +188,6 @@ const placeSchema = new mongoose.Schema(
             default: null
         },
 
-        // The plan chosen by the admin. It decides which analytics items
-        // the owner can use while the subscription is active.
-        subscriptionPlan: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: 'SubscriptionPlan'
-        },
-
         // ==========================================
         // ADMIN APPROVAL
         // ==========================================

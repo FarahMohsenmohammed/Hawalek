@@ -320,27 +320,34 @@ const getOfferById = async (offerId, viewerId, now = new Date()) => {
     if (!isValidId(offerId)) {
         throw createHttpError('Invalid offer id.', 400);
     }
-
     const offer = await Offer.findById(offerId)
-        .populate('place', 'placeName address')
-        .lean();
+    .populate('place', 'placeName address approvalStatus subscriptionStatus subscriptionExpiresAt')
+    .lean();
 
-    if (!offer) {
-        throw createHttpError('Offer not found.', 404);
-    }
+if (!offer) {
+    throw createHttpError('Offer not found.', 404);
+}
 
-    const isOwner = String(offer.owner) === String(viewerId);
+const { place } = offer;
+const isOwner = String(offer.owner) === String(viewerId);
+const isVisible =
+    offer.status === OFFER_STATUSES.PUBLISHED &&
+    offer.endDate > now &&
+    place?.approvalStatus === 'approved' &&
+    place.subscriptionStatus === 'active' &&
+    place.subscriptionExpiresAt > now;
 
-    const isLive =
-        offer.status === OFFER_STATUSES.PUBLISHED &&
-        offer.startDate <= now &&
-        offer.endDate > now;
+if (!isOwner && !isVisible) {
+    throw createHttpError('Offer not found.', 404);
+}
 
-    if (!isOwner && !isLive) {
-        throw createHttpError('Offer not found.', 404);
-    }
+if (place) {
+    delete place.approvalStatus;
+    delete place.subscriptionStatus;
+    delete place.subscriptionExpiresAt;
+}
 
-    return offer;
+return offer;
 };
 
 module.exports = {
