@@ -1307,84 +1307,79 @@ exports.getOwnerDashboard = async (
 // EXPLORER / PUBLIC - GET PLACES
 // ==========================================
 
-exports.getPlaces = async (
-    req,
-    res,
-    next
-) => {
+exports.getPlaces = async (req, res, next) => {
+  try {
+    const { search, category, district, features } = req.query;
 
-    try {
-      const { search, category, district, features } = req.query;
+    const filter = {
+      approvalStatus: "approved",
 
-      const filter = {
-        approvalStatus: "approved",
+      subscriptionStatus: "active",
 
-        subscriptionStatus: "active",
+      subscriptionExpiresAt: {
+        $gt: new Date(),
+      },
+    };
 
-        subscriptionExpiresAt: {
-          $gt: new Date(),
-        },
+    // ==========================================
+    // SEARCH
+    // ==========================================
+
+    if (search) {
+      filter.placeName = {
+        $regex: search,
+
+        $options: "i",
       };
-
-      // ==========================================
-      // SEARCH
-      // ==========================================
-
-      if (search) {
-        filter.placeName = {
-          $regex: search,
-
-          $options: "i",
-        };
-      }
-
-      // ==========================================
-      // CATEGORY
-      // ==========================================
-
-      if (category && isValidObjectId(category)) {
-        filter.category = category;
-      }
-
-      // ==========================================
-      // DISTRICT
-      // ==========================================
-
-      if (district && isValidObjectId(district)) {
-        filter.district = district;
-      }
-      // ==========================================
-      // FEATURES (place must have ALL selected)
-      // ==========================================
-
-      const featureIds = parseIdList(features);
-
-      if (featureIds.length) {
-        filter.features = { $all: featureIds };
-      }
-      // Saving the search is best-effort: it must never delay or break
-      // the response. Only logged-in explorers have a search history.
-      if (search && req.userId && req.userRole === "explorer") {
-        trackSearch(req.userId, search);
-      }
-      const places = await Place.find(filter)
-
-        .populate("category", "name")
-
-        .populate("district", "name cityName")
-
-        .populate("owner", "fullName")
-        .populate("features", "name");
-
-      res.status(200).json(places);
-    } catch (err) {
-
-        if (!err.statusCode) {
-            err.statusCode = 500;
-        }
-
-        next(err);
     }
+
+    // ==========================================
+    // CATEGORY
+    // ==========================================
+
+    if (category && isValidObjectId(category)) {
+      filter.category = category;
+    }
+
+    // ==========================================
+    // DISTRICT
+    // ==========================================
+
+    if (district && isValidObjectId(district)) {
+      filter.district = district;
+    }
+    // ==========================================
+    // FEATURES (place must have ALL selected)
+    // ==========================================
+
+    const featureIds = parseIdList(features);
+
+    if (featureIds.length) {
+      filter.features = { $all: featureIds };
+    }
+    // Saving the search is best-effort: it must never delay or break
+    // the response. Only logged-in explorers have a search history.
+    if (search) {
+      const safe = String(search).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      filter.placeName = { $regex: safe, $options: "i" };
+    }
+    const places = await Place.find(filter)
+
+      .populate("category", "name")
+
+      .populate("district", "name cityName")
+
+      .populate("owner", "fullName")
+      .populate("features", "name");
+
+    res.status(200).json(places);
+  } catch (err) {
+    if (!err.statusCode) {
+      err.statusCode = 500;
+    }
+
+    next(err);
+  }
 };
 
 

@@ -110,6 +110,10 @@ const parseSubscriptionPlanBody = (body, { isCreate = false } = {}) => {
     if (data.isActive !== undefined) {
         plan.isActive = parseIsActive(data.isActive);
     }
+    
+    if (data.features !== undefined) {
+    plan.features = data.features;
+    }
 
     if (Object.keys(plan).length === 0) {
         throw createHttpError(
