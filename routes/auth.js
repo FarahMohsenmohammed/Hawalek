@@ -16,6 +16,7 @@ const {
 const createUpload = require('../config/cloudinary');
 const profileUpload = createUpload('profile-images');
 const isAuth = require('../middleware/isAuth');
+const { signupRules, resetPasswordRules } = require('../middleware/validators');
 
 /**
  * @swagger
@@ -36,7 +37,7 @@ const isAuth = require('../middleware/isAuth');
  *         application/json:
  *           schema:
  *             type: object
- *             required: [fullName, email, phoneNumbers, password]
+ *             required: [email, password]
  *             properties:
  *               fullName:
  *                 type: string
@@ -62,7 +63,7 @@ const isAuth = require('../middleware/isAuth');
  *       409:
  *         description: Email already registered
  */
-router.post('/signup', signup);
+router.post('/signup', signupRules, signup);
 
 /**
  * @swagger
@@ -164,7 +165,7 @@ router.post('/forgot-password', forgotPassword);
  *       400:
  *         description: Token invalid or expired
  */
-router.post('/reset-password', resetPassword);
+router.post('/reset-password',resetPasswordRules, resetPassword);
 
 /**
  * @swagger

@@ -3,7 +3,8 @@ const mongoose = require('mongoose');
 const userSchema = new mongoose.Schema({
     fullName: {
         type: String,
-        required: true
+        trim: true,
+        default: ''
     },
 
     email: {
@@ -14,7 +15,7 @@ const userSchema = new mongoose.Schema({
 
     phoneNumbers: {
         type: [String],
-        validate: v => v.length > 0
+        default: []
     },
     district: {
         type: mongoose.Schema.Types.ObjectId,

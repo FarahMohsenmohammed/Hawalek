@@ -58,8 +58,8 @@ const placeSchema = new mongoose.Schema(
 
         address: {
             type: String,
-            required: true,
-            trim: true
+            trim: true,
+            default: ''
         },
 
         description: {
@@ -130,17 +130,11 @@ const placeSchema = new mongoose.Schema(
         // WORKING HOURS
         // ==========================================
         openingTime: {
-            type: String,
-            required: function () {
-                return !this.isOpen24h;
-            }
+            type: String
         },
 
         closingTime: {
-            type: String,
-            required: function () {
-                return !this.isOpen24h;
-            }
+            type: String
         },
 
         isOpen24h: {

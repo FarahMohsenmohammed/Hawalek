@@ -251,7 +251,7 @@ exports.createPlace = async (req, res, next) => {
             openingTime,
             closingTime,
             isOpen24h,
-            features,
+            features
         } = req.body;
 
 
@@ -327,6 +327,8 @@ exports.createPlace = async (req, res, next) => {
             closingTime,
 
             isOpen24h,
+            
+            features: featureIds,
 
             subscriptionStatus: 'pending',
 
